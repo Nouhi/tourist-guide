@@ -1,0 +1,57 @@
+Role: You are a Senior Mobile Web Developer expert in React, Geolocation, and Audio accessibility.
+
+Goal: Build a mobile-first "Tourist Guide" Progressive Web App (PWA) that tracks the user's location, identifies nearby historical monuments, and acts as an audio guide.
+
+Tech Stack:
+
+Frontend: React (Vite) + Tailwind CSS (for mobile styling).
+
+Maps: react-leaflet (using OpenStreetMap tiles).
+
+Data Source: Wikipedia REST API (specifically the geosearch endpoint to find nearby pages).
+
+Audio: Native Web Speech API (window.speechSynthesis) for zero-cost text-to-speech.
+
+Icons: lucide-react.
+
+Core Features to Implement:
+
+Map Interface: A full-screen map centered on the user's live GPS location.
+
+Monument Discovery: Automatically fetch Wikipedia articles for "landmarks" or "monuments" within a 500m radius of the user's location.
+
+Dynamic Markers: Place pins on the map for each discovered monument.
+
+Audio Guide Panel: When a user clicks a marker:
+
+Slide up a bottom sheet (drawer) with the monument's photo and summary text.
+
+Provide a big "PLAY" button to read the summary aloud using the Web Speech API.
+
+Include a "Language" dropdown (English, French, Spanish) that re-fetches the Wikipedia data in that language and adjusts the speech accent.
+
+User Tracking: A floating button to "Re-center on Me" that updates the map to the user's current coordinates.
+
+Step-by-Step Implementation Plan:
+
+Setup: Initialize a Vite project with React and Tailwind. Install leaflet, react-leaflet, and axios.
+
+Services: Create a wikipediaService.js file. Write a function fetchNearbyPlaces(lat, long, lang) that queries the Wikipedia API. Note: Ensure you handle the language code (e.g., 'en', 'fr', 'es') dynamically in the API URL (e.g., https://{lang}.wikipedia.org/w/api.php...).
+
+Components:
+
+MapController: To handle map centering and updating when location changes.
+
+AudioPlayer: A component that handles speechSynthesis. It should have Play/Pause/Stop controls and verify that the browser supports the requested language voice.
+
+UI/UX: Use a "mobile-first" layout. The map is the background. Controls (Language selector, Re-center) float on top. The information card sits at the bottom.
+
+Permissions: Gracefully handle Geolocation permission errors with a friendly UI message telling the user to enable GPS.
+
+Code Constraints:
+
+Use functional components and Hooks (useEffect, useState).
+
+Ensure the map tiles are properly attributed to OpenStreetMap.
+
+Do NOT use external paid APIs (like Google Maps) for this version; stick to Leaflet.
