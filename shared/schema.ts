@@ -1,18 +1,57 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+// Monument/Place from Wikipedia API
+export const monumentSchema = z.object({
+  pageid: z.number(),
+  title: z.string(),
+  lat: z.number(),
+  lon: z.number(),
+  dist: z.number().optional(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const monumentDetailSchema = z.object({
+  pageid: z.number(),
+  title: z.string(),
+  extract: z.string(),
+  thumbnail: z.object({
+    source: z.string(),
+    width: z.number(),
+    height: z.number(),
+  }).optional(),
+  coordinates: z.object({
+    lat: z.number(),
+    lon: z.number(),
+  }).optional(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export type Monument = z.infer<typeof monumentSchema>;
+export type MonumentDetail = z.infer<typeof monumentDetailSchema>;
+
+// Supported languages
+export const supportedLanguages = [
+  { code: "en", name: "English", flag: "🇬🇧" },
+  { code: "fr", name: "Français", flag: "🇫🇷" },
+  { code: "es", name: "Español", flag: "🇪🇸" },
+] as const;
+
+export type LanguageCode = typeof supportedLanguages[number]["code"];
+
+// Geolocation state
+export interface GeolocationState {
+  latitude: number | null;
+  longitude: number | null;
+  error: string | null;
+  loading: boolean;
+}
+
+// Audio player state
+export type AudioState = "idle" | "playing" | "paused";
+
+// API response types
+export interface NearbyPlacesResponse {
+  places: Monument[];
+}
+
+export interface PlaceDetailResponse {
+  detail: MonumentDetail;
+}
