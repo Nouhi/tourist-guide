@@ -161,9 +161,32 @@ export default function Home() {
       )}
 
       {apiError && !isLoadingPlaces && (
-        <div className="absolute top-4 right-4 z-[1000] bg-destructive/10 backdrop-blur-sm px-4 py-2 rounded-full shadow-lg flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-destructive" />
-          <span className="text-sm text-destructive" data-testid="text-api-error">Connection issue</span>
+        <div className="absolute top-4 right-4 z-[1000] bg-background/95 backdrop-blur-sm px-4 py-3 rounded-2xl shadow-lg flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-destructive" />
+            <span className="text-sm text-destructive" data-testid="text-api-error">Connection issue</span>
+          </div>
+          <button
+            onClick={() => {
+              if (latitude && longitude) {
+                setIsLoadingPlaces(true);
+                setApiError(null);
+                setMonuments([]);
+                setSelectedMonument(null);
+                fetchNearbyPlaces(latitude, longitude, language)
+                  .then((places) => {
+                    setMonuments(places);
+                    setApiError(null);
+                  })
+                  .catch((err) => setApiError(err.message))
+                  .finally(() => setIsLoadingPlaces(false));
+              }
+            }}
+            className="text-xs text-primary underline"
+            data-testid="button-retry-fetch"
+          >
+            Tap to retry
+          </button>
         </div>
       )}
 

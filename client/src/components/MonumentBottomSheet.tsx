@@ -73,7 +73,6 @@ export function MonumentBottomSheet({
       {isOpen && (
         <div 
           className="fixed inset-0 z-[1500] bg-black/20"
-          onClick={onClose}
           aria-hidden="true"
         />
       )}

@@ -1,4 +1,4 @@
-import { Play, Pause, Square, Volume2 } from "lucide-react";
+import { Play, Pause, Square, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { AudioState, LanguageCode } from "@shared/schema";
 
@@ -19,11 +19,22 @@ export function AudioPlayer({
   onTogglePlayPause,
   onStop,
 }: AudioPlayerProps) {
+  const hasText = text && text.trim().length > 0 && text !== "No description available.";
+
   if (!isSupported) {
     return (
       <div className="flex items-center justify-center gap-2 py-4 text-muted-foreground">
         <Volume2 className="w-5 h-5" />
         <span className="text-sm">Audio not supported in this browser</span>
+      </div>
+    );
+  }
+
+  if (!hasText) {
+    return (
+      <div className="flex items-center justify-center gap-2 py-4 text-muted-foreground">
+        <VolumeX className="w-5 h-5" />
+        <span className="text-sm">No audio available for this content</span>
       </div>
     );
   }

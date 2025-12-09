@@ -1,13 +1,18 @@
-import { type User, type InsertUser } from "@shared/schema";
+import { type User, type InsertUser, type Monument, type MonumentDetail, type LanguageCode } from "@shared/schema";
 import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import {
+  fetchNearbyPlaces as fetchNearbyFromWikipedia,
+  fetchPlaceDetails as fetchDetailsFromWikipedia,
+  type NearbyQueryParams,
+  type DetailQueryParams,
+} from "./wikipediaService";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  getNearbyMonuments(lat: number, lon: number, lang: LanguageCode): Promise<Monument[]>;
+  getMonumentDetail(pageId: number, lang: LanguageCode): Promise<MonumentDetail | null>;
 }
 
 export class MemStorage implements IStorage {
@@ -32,6 +37,16 @@ export class MemStorage implements IStorage {
     const user: User = { ...insertUser, id };
     this.users.set(id, user);
     return user;
+  }
+
+  async getNearbyMonuments(lat: number, lon: number, lang: LanguageCode): Promise<Monument[]> {
+    const params: NearbyQueryParams = { lat, lon, lang };
+    return fetchNearbyFromWikipedia(params);
+  }
+
+  async getMonumentDetail(pageId: number, lang: LanguageCode): Promise<MonumentDetail | null> {
+    const params: DetailQueryParams = { pageId, lang };
+    return fetchDetailsFromWikipedia(params);
   }
 }
 

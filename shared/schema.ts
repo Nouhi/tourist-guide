@@ -47,11 +47,3 @@ export interface GeolocationState {
 // Audio player state
 export type AudioState = "idle" | "playing" | "paused";
 
-// API response types
-export interface NearbyPlacesResponse {
-  places: Monument[];
-}
-
-export interface PlaceDetailResponse {
-  detail: MonumentDetail;
-}

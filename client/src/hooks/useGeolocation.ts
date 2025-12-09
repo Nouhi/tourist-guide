@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { GeolocationState } from "@shared/schema";
 
 const DEBOUNCE_MS = 3000;
@@ -12,22 +12,22 @@ export function useGeolocation() {
   });
 
   const [watchId, setWatchId] = useState<number | null>(null);
-  const [lastUpdate, setLastUpdate] = useState<number>(0);
+  const lastUpdateRef = useRef<number>(0);
 
   const updatePosition = useCallback((position: GeolocationPosition) => {
     const now = Date.now();
-    if (now - lastUpdate < DEBOUNCE_MS) {
+    if (now - lastUpdateRef.current < DEBOUNCE_MS) {
       return;
     }
     
-    setLastUpdate(now);
+    lastUpdateRef.current = now;
     setState({
       latitude: position.coords.latitude,
       longitude: position.coords.longitude,
       error: null,
       loading: false,
     });
-  }, [lastUpdate]);
+  }, []);
 
   const handleError = useCallback((error: GeolocationPositionError) => {
     let errorMessage = "Unable to get your location";
@@ -102,7 +102,7 @@ export function useGeolocation() {
           error: null,
           loading: false,
         });
-        setLastUpdate(Date.now());
+        lastUpdateRef.current = Date.now();
       },
       handleError,
       {
