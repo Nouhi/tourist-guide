@@ -134,6 +134,11 @@ export default function Home() {
         monuments={monuments}
         onMonumentClick={handleMonumentClick}
         shouldRecenter={shouldRecenter}
+        language={language}
+        audioState={audioState}
+        isAudioSupported={isAudioSupported}
+        onTogglePlayPause={togglePlayPause}
+        onStopAudio={stopAudio}
       />
 
       <LanguageSelector

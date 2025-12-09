@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap, Circle } from "react-leaflet";
 import L from "leaflet";
-import type { Monument } from "@shared/schema";
+import { Play, Pause, Square, Landmark, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { fetchPlaceDetails } from "@/lib/wikipediaService";
+import type { Monument, MonumentDetail, LanguageCode, AudioState } from "@shared/schema";
 
-// Custom marker icon for monuments
 const monumentIcon = L.divIcon({
   className: "custom-monument-marker",
   html: `
@@ -31,7 +33,6 @@ const monumentIcon = L.divIcon({
   popupAnchor: [0, -40],
 });
 
-// User location marker
 const userIcon = L.divIcon({
   className: "custom-user-marker",
   html: `
@@ -77,7 +78,7 @@ function MapController({ center, shouldRecenter }: MapControllerProps) {
 
   useEffect(() => {
     if (!hasInitialized.current) {
-      map.setView(center, 13); // Zoom out to show 5km radius
+      map.setView(center, 13);
       hasInitialized.current = true;
     } else if (shouldRecenter) {
       map.flyTo(center, 13, { duration: 1 });
@@ -87,11 +88,137 @@ function MapController({ center, shouldRecenter }: MapControllerProps) {
   return null;
 }
 
+interface MonumentPopupContentProps {
+  monument: Monument;
+  language: LanguageCode;
+  audioState: AudioState;
+  isAudioSupported: boolean;
+  onTogglePlayPause: (text: string, lang: LanguageCode) => void;
+  onStopAudio: () => void;
+}
+
+function MonumentPopupContent({
+  monument,
+  language,
+  audioState,
+  isAudioSupported,
+  onTogglePlayPause,
+  onStopAudio,
+}: MonumentPopupContentProps) {
+  const [detail, setDetail] = useState<MonumentDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    setLoading(true);
+    setError(false);
+    fetchPlaceDetails(monument.pageid, language)
+      .then((data) => {
+        setDetail(data);
+      })
+      .catch(() => {
+        setError(true);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [monument.pageid, language]);
+
+  const hasText = detail?.extract && detail.extract.trim().length > 0 && detail.extract !== "No description available.";
+
+  return (
+    <div className="w-64" data-testid={`popup-monument-${monument.pageid}`}>
+      <div className="relative w-full h-32 bg-muted rounded-md overflow-hidden mb-3">
+        {loading ? (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+          </div>
+        ) : detail?.thumbnail ? (
+          <img
+            src={detail.thumbnail.source}
+            alt={monument.title}
+            className="w-full h-full object-cover"
+            data-testid={`img-popup-${monument.pageid}`}
+          />
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5">
+            <Landmark className="w-10 h-10 text-primary/50" />
+          </div>
+        )}
+      </div>
+
+      <h3 
+        className="font-semibold text-base mb-1 line-clamp-2"
+        data-testid={`text-popup-title-${monument.pageid}`}
+      >
+        {monument.title}
+      </h3>
+      
+      {monument.dist && (
+        <p className="text-xs text-muted-foreground mb-3">
+          {Math.round(monument.dist)}m away
+        </p>
+      )}
+
+      {!loading && !error && (
+        <p className="text-xs text-muted-foreground mb-3 line-clamp-3">
+          {detail?.extract || "No description available."}
+        </p>
+      )}
+
+      {isAudioSupported && hasText && !loading && !error && (
+        <div className="flex items-center gap-2 pt-2 border-t">
+          <Button
+            size="sm"
+            variant={audioState === "playing" ? "secondary" : "default"}
+            onClick={() => onTogglePlayPause(detail?.extract || "", language)}
+            className="flex-1 gap-2"
+            data-testid={`button-popup-audio-${monument.pageid}`}
+          >
+            {audioState === "playing" ? (
+              <>
+                <Pause className="w-4 h-4" />
+                Pause
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4" />
+                Listen
+              </>
+            )}
+          </Button>
+          {audioState !== "idle" && (
+            <Button
+              size="icon"
+              variant="outline"
+              onClick={onStopAudio}
+              data-testid={`button-popup-stop-${monument.pageid}`}
+            >
+              <Square className="w-4 h-4" />
+            </Button>
+          )}
+        </div>
+      )}
+
+      {!isAudioSupported && !loading && (
+        <p className="text-xs text-muted-foreground text-center py-2">
+          Audio not supported
+        </p>
+      )}
+    </div>
+  );
+}
+
 interface MapViewProps {
   userLocation: [number, number] | null;
   monuments: Monument[];
   onMonumentClick: (monument: Monument) => void;
   shouldRecenter: boolean;
+  language: LanguageCode;
+  audioState: AudioState;
+  isAudioSupported: boolean;
+  onTogglePlayPause: (text: string, lang: LanguageCode) => void;
+  onStopAudio: () => void;
 }
 
 export function MapView({
@@ -99,8 +226,13 @@ export function MapView({
   monuments,
   onMonumentClick,
   shouldRecenter,
+  language,
+  audioState,
+  isAudioSupported,
+  onTogglePlayPause,
+  onStopAudio,
 }: MapViewProps) {
-  const defaultCenter: [number, number] = userLocation || [48.8566, 2.3522]; // Default to Paris
+  const defaultCenter: [number, number] = userLocation || [48.8566, 2.3522];
 
   const monumentMarkers = useMemo(() => {
     return monuments.map((monument) => (
@@ -112,25 +244,19 @@ export function MapView({
           click: () => onMonumentClick(monument),
         }}
       >
-        <Popup>
-          <div 
-            className="text-sm font-medium"
-            data-testid={`text-marker-title-${monument.pageid}`}
-          >
-            {monument.title}
-          </div>
-          {monument.dist && (
-            <div 
-              className="text-xs text-muted-foreground"
-              data-testid={`text-marker-distance-${monument.pageid}`}
-            >
-              {Math.round(monument.dist)}m away
-            </div>
-          )}
+        <Popup maxWidth={280} minWidth={260}>
+          <MonumentPopupContent
+            monument={monument}
+            language={language}
+            audioState={audioState}
+            isAudioSupported={isAudioSupported}
+            onTogglePlayPause={onTogglePlayPause}
+            onStopAudio={onStopAudio}
+          />
         </Popup>
       </Marker>
     ));
-  }, [monuments, onMonumentClick]);
+  }, [monuments, onMonumentClick, language, audioState, isAudioSupported, onTogglePlayPause, onStopAudio]);
 
   return (
     <div className="w-full h-screen relative">
