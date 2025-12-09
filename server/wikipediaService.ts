@@ -2,8 +2,8 @@ import type { Monument, MonumentDetail, LanguageCode } from "@shared/schema";
 import { monumentSchema, monumentDetailSchema } from "@shared/schema";
 import { z } from "zod";
 
-const SEARCH_RADIUS = 500;
-const MAX_RESULTS = 20;
+const SEARCH_RADIUS = 5000; // 5km radius for better coverage
+const MAX_RESULTS = 50;
 
 const nearbyQueryParamsSchema = z.object({
   lat: z.coerce.number().min(-90).max(90),

@@ -77,10 +77,10 @@ function MapController({ center, shouldRecenter }: MapControllerProps) {
 
   useEffect(() => {
     if (!hasInitialized.current) {
-      map.setView(center, 16);
+      map.setView(center, 13); // Zoom out to show 5km radius
       hasInitialized.current = true;
     } else if (shouldRecenter) {
-      map.flyTo(center, 16, { duration: 1 });
+      map.flyTo(center, 13, { duration: 1 });
     }
   }, [map, center, shouldRecenter]);
 
@@ -136,7 +136,7 @@ export function MapView({
     <div className="w-full h-screen relative">
       <MapContainer
         center={defaultCenter}
-        zoom={16}
+        zoom={13}
         scrollWheelZoom={true}
         className="w-full h-full z-0"
         zoomControl={false}
@@ -154,7 +154,7 @@ export function MapView({
             </Marker>
             <Circle
               center={userLocation}
-              radius={500}
+              radius={5000}
               pathOptions={{
                 color: "hsl(221, 83%, 53%)",
                 fillColor: "hsl(221, 83%, 53%)",
