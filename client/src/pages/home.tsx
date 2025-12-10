@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Loader2, Map, AlertCircle } from "lucide-react";
 import { MapView } from "@/components/MapView";
+import { MonumentList } from "@/components/MonumentList";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { LocationButton } from "@/components/LocationButton";
 import { MonumentBottomSheet } from "@/components/MonumentBottomSheet";
@@ -19,6 +20,7 @@ export default function Home() {
   const [isLoadingPlaces, setIsLoadingPlaces] = useState(false);
   const [shouldRecenter, setShouldRecenter] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [currentPlayingId, setCurrentPlayingId] = useState<number | null>(null);
   
   const { latitude, longitude, error, loading, recenter, isTracking } = useGeolocation();
   const { toast } = useToast();
@@ -29,7 +31,6 @@ export default function Home() {
     stop: stopAudio,
   } = useSpeechSynthesis();
 
-  // Fetch nearby places when location changes
   useEffect(() => {
     if (latitude && longitude) {
       setIsLoadingPlaces(true);
@@ -55,9 +56,9 @@ export default function Home() {
 
   const handleLanguageChange = useCallback((newLang: LanguageCode) => {
     stopAudio();
+    setCurrentPlayingId(null);
     setLanguage(newLang);
     
-    // Re-fetch places in new language if we have location
     if (latitude && longitude) {
       setIsLoadingPlaces(true);
       setApiError(null);
@@ -65,7 +66,6 @@ export default function Home() {
         .then((places) => {
           setMonuments(places);
           setApiError(null);
-          // Re-fetch monument detail if one is selected
           if (selectedMonument) {
             const updatedMonument = places.find(p => p.pageid === selectedMonument.pageid);
             if (updatedMonument) {
@@ -95,6 +95,7 @@ export default function Home() {
   const handleCloseSheet = useCallback(() => {
     setIsSheetOpen(false);
     stopAudio();
+    setCurrentPlayingId(null);
   }, [stopAudio]);
 
   const handleRecenter = useCallback(() => {
@@ -103,7 +104,26 @@ export default function Home() {
     setTimeout(() => setShouldRecenter(false), 1500);
   }, [recenter]);
 
-  // Show loading state while getting initial location
+  const handleListPlayPause = useCallback((text: string, lang: LanguageCode, monumentId: number) => {
+    if (currentPlayingId === monumentId && audioState === "playing") {
+      togglePlayPause(text, lang);
+    } else {
+      stopAudio();
+      setCurrentPlayingId(monumentId);
+      setTimeout(() => togglePlayPause(text, lang), 50);
+    }
+  }, [currentPlayingId, audioState, togglePlayPause, stopAudio]);
+
+  const handleMapPlayPause = useCallback((text: string, lang: LanguageCode) => {
+    setCurrentPlayingId(null);
+    togglePlayPause(text, lang);
+  }, [togglePlayPause]);
+
+  const handleStopAudio = useCallback(() => {
+    stopAudio();
+    setCurrentPlayingId(null);
+  }, [stopAudio]);
+
   if (loading && !latitude && !longitude) {
     return (
       <div className="w-full h-screen flex flex-col items-center justify-center bg-background gap-4">
@@ -119,7 +139,6 @@ export default function Home() {
     );
   }
 
-  // Show error state
   if (error && !latitude && !longitude) {
     return <PermissionError error={error} onRetry={recenter} />;
   }
@@ -128,83 +147,81 @@ export default function Home() {
     latitude && longitude ? [latitude, longitude] : null;
 
   return (
-    <div className="relative w-full h-screen overflow-hidden">
-      <MapView
-        userLocation={userLocation}
-        monuments={monuments}
-        onMonumentClick={handleMonumentClick}
-        shouldRecenter={shouldRecenter}
-        language={language}
-        audioState={audioState}
-        isAudioSupported={isAudioSupported}
-        onTogglePlayPause={togglePlayPause}
-        onStopAudio={stopAudio}
-      />
+    <div className="flex flex-col w-full h-screen overflow-hidden">
+      <div className="relative h-[75%] flex-shrink-0">
+        <MapView
+          userLocation={userLocation}
+          monuments={monuments}
+          onMonumentClick={handleMonumentClick}
+          shouldRecenter={shouldRecenter}
+          language={language}
+          audioState={audioState}
+          isAudioSupported={isAudioSupported}
+          onTogglePlayPause={handleMapPlayPause}
+          onStopAudio={handleStopAudio}
+        />
 
-      <LanguageSelector
-        currentLanguage={language}
-        onLanguageChange={handleLanguageChange}
-      />
+        <LanguageSelector
+          currentLanguage={language}
+          onLanguageChange={handleLanguageChange}
+        />
 
-      <LocationButton
-        onClick={handleRecenter}
-        isLoading={loading}
-        isTracking={isTracking}
-      />
+        <LocationButton
+          onClick={handleRecenter}
+          isLoading={loading}
+          isTracking={isTracking}
+        />
 
-      {isLoadingPlaces && (
-        <div className="absolute top-4 right-4 z-[1000] bg-background/95 backdrop-blur-sm px-4 py-2 rounded-full shadow-lg flex items-center gap-2">
-          <Loader2 className="w-4 h-4 animate-spin" />
-          <span className="text-sm">Finding places...</span>
-        </div>
-      )}
-
-      {!isLoadingPlaces && monuments.length === 0 && latitude && longitude && !apiError && (
-        <div className="absolute top-4 right-4 z-[1000] bg-background/95 backdrop-blur-sm px-4 py-2 rounded-full shadow-lg">
-          <span className="text-sm text-muted-foreground" data-testid="text-no-monuments">No monuments nearby</span>
-        </div>
-      )}
-
-      {apiError && !isLoadingPlaces && (
-        <div className="absolute top-4 right-4 z-[1000] bg-background/95 backdrop-blur-sm px-4 py-3 rounded-2xl shadow-lg flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-destructive" />
-            <span className="text-sm text-destructive" data-testid="text-api-error">Connection issue</span>
+        {isLoadingPlaces && (
+          <div className="absolute top-4 right-4 z-[1000] bg-background/95 backdrop-blur-sm px-4 py-2 rounded-full shadow-lg flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span className="text-sm">Finding places...</span>
           </div>
-          <button
-            onClick={() => {
-              if (latitude && longitude) {
-                setIsLoadingPlaces(true);
-                setApiError(null);
-                setMonuments([]);
-                setSelectedMonument(null);
-                fetchNearbyPlaces(latitude, longitude, language)
-                  .then((places) => {
-                    setMonuments(places);
-                    setApiError(null);
-                  })
-                  .catch((err) => setApiError(err.message))
-                  .finally(() => setIsLoadingPlaces(false));
-              }
-            }}
-            className="text-xs text-primary underline"
-            data-testid="button-retry-fetch"
-          >
-            Tap to retry
-          </button>
-        </div>
-      )}
+        )}
 
-      {monuments.length > 0 && !isSheetOpen && (
-        <div className="absolute bottom-4 left-4 right-20 z-[1000] bg-background/95 backdrop-blur-sm px-4 py-3 rounded-2xl shadow-lg">
-          <p className="text-sm font-medium">
-            {monuments.length} {monuments.length === 1 ? 'place' : 'places'} found nearby
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Tap a marker to learn more
-          </p>
-        </div>
-      )}
+        {apiError && !isLoadingPlaces && (
+          <div className="absolute top-4 right-4 z-[1000] bg-background/95 backdrop-blur-sm px-4 py-3 rounded-2xl shadow-lg flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-destructive" />
+              <span className="text-sm text-destructive" data-testid="text-api-error">Connection issue</span>
+            </div>
+            <button
+              onClick={() => {
+                if (latitude && longitude) {
+                  setIsLoadingPlaces(true);
+                  setApiError(null);
+                  setMonuments([]);
+                  setSelectedMonument(null);
+                  fetchNearbyPlaces(latitude, longitude, language)
+                    .then((places) => {
+                      setMonuments(places);
+                      setApiError(null);
+                    })
+                    .catch((err) => setApiError(err.message))
+                    .finally(() => setIsLoadingPlaces(false));
+                }
+              }}
+              className="text-xs text-primary underline"
+              data-testid="button-retry-fetch"
+            >
+              Tap to retry
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="h-[25%] flex-shrink-0">
+        <MonumentList
+          monuments={monuments}
+          language={language}
+          audioState={audioState}
+          currentPlayingId={currentPlayingId}
+          isAudioSupported={isAudioSupported}
+          isLoading={isLoadingPlaces}
+          onTogglePlayPause={handleListPlayPause}
+          onMonumentClick={handleMonumentClick}
+        />
+      </div>
 
       <MonumentBottomSheet
         monument={selectedMonument}
@@ -213,8 +230,8 @@ export default function Home() {
         onClose={handleCloseSheet}
         audioState={audioState}
         isAudioSupported={isAudioSupported}
-        onTogglePlayPause={togglePlayPause}
-        onStopAudio={stopAudio}
+        onTogglePlayPause={handleMapPlayPause}
+        onStopAudio={handleStopAudio}
       />
     </div>
   );

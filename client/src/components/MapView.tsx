@@ -259,7 +259,7 @@ export function MapView({
   }, [monuments, onMonumentClick, language, audioState, isAudioSupported, onTogglePlayPause, onStopAudio]);
 
   return (
-    <div className="w-full h-screen relative">
+    <div className="w-full h-full relative">
       <MapContainer
         center={defaultCenter}
         zoom={13}
