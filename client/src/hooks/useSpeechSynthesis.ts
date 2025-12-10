@@ -2,13 +2,44 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import type { AudioState, LanguageCode } from "@shared/schema";
 import { getVoiceForLanguage } from "@/lib/wikipediaService";
 
+async function checkElevenLabsAvailable(): Promise<boolean> {
+  try {
+    const response = await fetch("/api/speech/status");
+    const data = await response.json();
+    return data.available === true;
+  } catch {
+    return false;
+  }
+}
+
+async function generateElevenLabsSpeech(text: string, language: LanguageCode): Promise<Blob> {
+  const response = await fetch("/api/speech/generate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, language }),
+  });
+
+  if (!response.ok) {
+    throw new Error("Failed to generate speech");
+  }
+
+  return await response.blob();
+}
+
 export function useSpeechSynthesis() {
   const [audioState, setAudioState] = useState<AudioState>("idle");
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [isSupported, setIsSupported] = useState(true);
+  const [useElevenLabs, setUseElevenLabs] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
+    checkElevenLabsAvailable().then(setUseElevenLabs);
+
     if (!window.speechSynthesis) {
       setIsSupported(false);
       return;
@@ -24,32 +55,31 @@ export function useSpeechSynthesis() {
 
     return () => {
       window.speechSynthesis.cancel();
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+      }
     };
   }, []);
 
   const findVoice = useCallback((lang: LanguageCode): SpeechSynthesisVoice | null => {
     const voiceLang = getVoiceForLanguage(lang);
-    
-    // Try to find exact match
     let voice = voices.find(v => v.lang === voiceLang);
-    
-    // Try partial match
     if (!voice) {
       voice = voices.find(v => v.lang.startsWith(lang));
     }
-    
-    // Fallback to any English voice for English
     if (!voice && lang === "en") {
       voice = voices.find(v => v.lang.startsWith("en"));
     }
-    
     return voice || null;
   }, [voices]);
 
-  const speak = useCallback((text: string, lang: LanguageCode) => {
+  const speakWithWebSpeech = useCallback((text: string, lang: LanguageCode) => {
     if (!window.speechSynthesis || !text) return;
 
-    // Cancel any ongoing speech
     window.speechSynthesis.cancel();
 
     const utterance = new SpeechSynthesisUtterance(text);
@@ -73,26 +103,95 @@ export function useSpeechSynthesis() {
     window.speechSynthesis.speak(utterance);
   }, [findVoice]);
 
-  const pause = useCallback(() => {
-    if (window.speechSynthesis && audioState === "playing") {
-      window.speechSynthesis.pause();
+  const speakWithElevenLabs = useCallback(async (text: string, lang: LanguageCode) => {
+    if (!text) return;
+
+    // Clean up previous audio
+    if (audioRef.current) {
+      audioRef.current.pause();
     }
-  }, [audioState]);
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+    }
+
+    setIsLoading(true);
+    setAudioState("playing");
+
+    try {
+      const blob = await generateElevenLabsSpeech(text, lang);
+      const url = URL.createObjectURL(blob);
+      audioUrlRef.current = url;
+
+      const audio = new Audio(url);
+      audioRef.current = audio;
+
+      audio.onended = () => {
+        setAudioState("idle");
+        setIsLoading(false);
+      };
+      audio.onerror = () => {
+        setAudioState("idle");
+        setIsLoading(false);
+      };
+      audio.onpause = () => {
+        if (!audio.ended) {
+          setAudioState("paused");
+        }
+      };
+      audio.onplay = () => setAudioState("playing");
+
+      setIsLoading(false);
+      await audio.play();
+    } catch (error) {
+      console.error("ElevenLabs error, falling back to Web Speech:", error);
+      setIsLoading(false);
+      speakWithWebSpeech(text, lang);
+    }
+  }, [speakWithWebSpeech]);
+
+  const speak = useCallback((text: string, lang: LanguageCode) => {
+    if (useElevenLabs) {
+      speakWithElevenLabs(text, lang);
+    } else {
+      speakWithWebSpeech(text, lang);
+    }
+  }, [useElevenLabs, speakWithElevenLabs, speakWithWebSpeech]);
+
+  const pause = useCallback(() => {
+    if (audioState === "playing") {
+      if (useElevenLabs && audioRef.current) {
+        audioRef.current.pause();
+      } else if (window.speechSynthesis) {
+        window.speechSynthesis.pause();
+      }
+    }
+  }, [audioState, useElevenLabs]);
 
   const resume = useCallback(() => {
-    if (window.speechSynthesis && audioState === "paused") {
-      window.speechSynthesis.resume();
+    if (audioState === "paused") {
+      if (useElevenLabs && audioRef.current) {
+        audioRef.current.play();
+      } else if (window.speechSynthesis) {
+        window.speechSynthesis.resume();
+      }
     }
-  }, [audioState]);
+  }, [audioState, useElevenLabs]);
 
   const stop = useCallback(() => {
+    if (useElevenLabs && audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
     if (window.speechSynthesis) {
       window.speechSynthesis.cancel();
-      setAudioState("idle");
     }
-  }, []);
+    setAudioState("idle");
+    setIsLoading(false);
+  }, [useElevenLabs]);
 
   const togglePlayPause = useCallback((text: string, lang: LanguageCode) => {
+    if (isLoading) return;
+    
     if (audioState === "idle") {
       speak(text, lang);
     } else if (audioState === "playing") {
@@ -100,16 +199,18 @@ export function useSpeechSynthesis() {
     } else if (audioState === "paused") {
       resume();
     }
-  }, [audioState, speak, pause, resume]);
+  }, [audioState, isLoading, speak, pause, resume]);
 
   return {
     audioState,
-    isSupported,
+    isSupported: isSupported || useElevenLabs,
+    isLoading,
+    useElevenLabs,
     speak,
     pause,
     resume,
     stop,
     togglePlayPause,
-    hasVoiceForLanguage: (lang: LanguageCode) => findVoice(lang) !== null,
+    hasVoiceForLanguage: (lang: LanguageCode) => useElevenLabs || findVoice(lang) !== null,
   };
 }

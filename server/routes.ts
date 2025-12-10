@@ -1,8 +1,10 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { ZodError } from "zod";
+import { z } from "zod";
 import { storage } from "./storage";
 import { validateNearbyParams, validateDetailParams } from "./wikipediaService";
+import { generateSpeech, isElevenLabsConfigured } from "./elevenlabsService";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -53,6 +55,47 @@ export async function registerRoutes(
       }
       console.error("Error fetching place details:", error);
       res.status(500).json({ error: "Failed to fetch place details" });
+    }
+  });
+
+  // Check if ElevenLabs is available
+  app.get("/api/speech/status", (_req, res) => {
+    res.json({ available: isElevenLabsConfigured() });
+  });
+
+  // Generate speech using ElevenLabs
+  app.post("/api/speech/generate", async (req, res) => {
+    try {
+      const schema = z.object({
+        text: z.string().min(1).max(5000),
+        language: z.enum(["en", "fr", "es"]).default("en"),
+      });
+
+      const { text, language } = schema.parse(req.body);
+
+      if (!isElevenLabsConfigured()) {
+        return res.status(503).json({ 
+          error: "ElevenLabs is not configured",
+          fallback: true 
+        });
+      }
+
+      const audioBuffer = await generateSpeech(text, language);
+      
+      res.set({
+        "Content-Type": "audio/mpeg",
+        "Content-Length": audioBuffer.length,
+      });
+      res.send(audioBuffer);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid parameters", 
+          details: error.errors 
+        });
+      }
+      console.error("Error generating speech:", error);
+      res.status(500).json({ error: "Failed to generate speech", fallback: true });
     }
   });
 
