@@ -124,6 +124,22 @@ export default function Home() {
     setCurrentPlayingId(null);
   }, [stopAudio]);
 
+  const handleViewportChange = useCallback((lat: number, lon: number) => {
+    setIsLoadingPlaces(true);
+    setApiError(null);
+    fetchNearbyPlaces(lat, lon, language)
+      .then((places) => {
+        setMonuments(places);
+        setApiError(null);
+      })
+      .catch((err) => {
+        setApiError(err.message);
+      })
+      .finally(() => {
+        setIsLoadingPlaces(false);
+      });
+  }, [language]);
+
   if (loading && !latitude && !longitude) {
     return (
       <div className="w-full h-screen flex flex-col items-center justify-center bg-background gap-4">
@@ -159,6 +175,7 @@ export default function Home() {
           isAudioSupported={isAudioSupported}
           onTogglePlayPause={handleMapPlayPause}
           onStopAudio={handleStopAudio}
+          onViewportChange={handleViewportChange}
         />
 
         <LanguageSelector

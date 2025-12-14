@@ -70,11 +70,13 @@ const userIcon = L.divIcon({
 interface MapControllerProps {
   center: [number, number];
   shouldRecenter: boolean;
+  onViewportChange?: (lat: number, lon: number) => void;
 }
 
-function MapController({ center, shouldRecenter }: MapControllerProps) {
+function MapController({ center, shouldRecenter, onViewportChange }: MapControllerProps) {
   const map = useMap();
   const hasInitialized = useRef(false);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     if (!hasInitialized.current) {
@@ -84,6 +86,29 @@ function MapController({ center, shouldRecenter }: MapControllerProps) {
       map.flyTo(center, 13, { duration: 1 });
     }
   }, [map, center, shouldRecenter]);
+
+  useEffect(() => {
+    if (!onViewportChange) return;
+
+    const handleMoveEnd = () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+      timeoutRef.current = setTimeout(() => {
+        const mapCenter = map.getCenter();
+        onViewportChange(mapCenter.lat, mapCenter.lng);
+      }, 500);
+    };
+
+    map.on("moveend", handleMoveEnd);
+    
+    return () => {
+      map.off("moveend", handleMoveEnd);
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, [map, onViewportChange]);
 
   return null;
 }
@@ -219,6 +244,7 @@ interface MapViewProps {
   isAudioSupported: boolean;
   onTogglePlayPause: (text: string, lang: LanguageCode) => void;
   onStopAudio: () => void;
+  onViewportChange?: (lat: number, lon: number) => void;
 }
 
 export function MapView({
@@ -231,6 +257,7 @@ export function MapView({
   isAudioSupported,
   onTogglePlayPause,
   onStopAudio,
+  onViewportChange,
 }: MapViewProps) {
   const defaultCenter: [number, number] = userLocation || [48.8566, 2.3522];
 
@@ -272,23 +299,17 @@ export function MapView({
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         
+        <MapController 
+          center={userLocation || defaultCenter} 
+          shouldRecenter={shouldRecenter}
+          onViewportChange={onViewportChange}
+        />
+        
         {userLocation && (
           <>
-            <MapController center={userLocation} shouldRecenter={shouldRecenter} />
             <Marker position={userLocation} icon={userIcon}>
               <Popup>Your location</Popup>
             </Marker>
-            <Circle
-              center={userLocation}
-              radius={5000}
-              pathOptions={{
-                color: "hsl(221, 83%, 53%)",
-                fillColor: "hsl(221, 83%, 53%)",
-                fillOpacity: 0.1,
-                weight: 2,
-                dashArray: "5, 10",
-              }}
-            />
           </>
         )}
         
