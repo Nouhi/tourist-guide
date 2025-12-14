@@ -2,8 +2,56 @@ import type { Monument, MonumentDetail, LanguageCode } from "@shared/schema";
 import { monumentSchema, monumentDetailSchema } from "@shared/schema";
 import { z } from "zod";
 
-const SEARCH_RADIUS = 5000; // 5km radius for better coverage
-const MAX_RESULTS = 50;
+const SEARCH_RADIUS = 5000;
+const MAX_RESULTS = 100;
+
+// Keywords that indicate historical/tourist interest (case insensitive)
+const TOURIST_KEYWORDS = [
+  // Buildings & Architecture
+  "mosque", "church", "cathedral", "chapel", "temple", "synagogue", "shrine",
+  "palace", "castle", "fortress", "citadel", "tower", "gate", "wall", "rampart",
+  "madrasa", "medersa", "madrassa", "zawiya", "zawiyya", "mausoleum",
+  // Monuments & Sites  
+  "monument", "memorial", "statue", "tomb", "cemetery", "necropolis",
+  "museum", "gallery", "library", "theatre", "theater", "amphitheatre",
+  // Historical Places
+  "historic", "historical", "heritage", "ancient", "medieval", "roman", "byzantine",
+  "archaeological", "ruins", "old town", "medina", "kasbah", "casbah", "mellah",
+  // Gardens & Parks
+  "garden", "park", "square", "plaza",
+  // Infrastructure
+  "bridge", "aqueduct", "fountain", "bath", "hammam",
+  // French keywords
+  "mosquée", "église", "cathédrale", "palais", "château", "forteresse",
+  "musée", "jardin", "pont", "fontaine", "porte", "muraille", "tour",
+  // Spanish keywords
+  "mezquita", "iglesia", "catedral", "palacio", "castillo", "fortaleza",
+  "museo", "jardín", "puente", "fuente", "puerta", "muralla", "torre",
+  // Arabic/Moroccan transliterations
+  "bab", "dar", "borj", "kasr", "jama", "ribat", "riad", "fondouk", "funduq",
+  // Common name patterns
+  "royal", "great", "grand", "old", "ancient",
+];
+
+// Exclude non-tourist places
+const EXCLUDE_KEYWORDS = [
+  "university", "school", "college", "station", "airport", "hospital",
+  "company", "corporation", "bank", "hotel", "restaurant", "cafe",
+  "street", "avenue", "road", "highway", "railway",
+  "district", "province", "region", "prefecture", "municipality",
+  "football", "soccer", "stadium", "sports",
+];
+
+function isTouristPlace(title: string): boolean {
+  const lowerTitle = title.toLowerCase();
+  
+  // Check if it matches any exclude keywords
+  const isExcluded = EXCLUDE_KEYWORDS.some(keyword => lowerTitle.includes(keyword));
+  if (isExcluded) return false;
+  
+  // Check if it matches tourist keywords
+  return TOURIST_KEYWORDS.some(keyword => lowerTitle.includes(keyword));
+}
 
 const nearbyQueryParamsSchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
@@ -52,7 +100,15 @@ export async function fetchNearbyPlaces(
   const data = await response.json();
   const places = data.query?.geosearch || [];
 
-  return places.map((place: any) => 
+  // Filter for tourist/historical places
+  const filteredPlaces = places.filter((place: any) => isTouristPlace(place.title));
+  
+  // If no tourist places found, return top places anyway (sorted by distance)
+  const resultsToUse = filteredPlaces.length > 0 ? filteredPlaces : places.slice(0, 20);
+
+  console.log(`Found ${places.length} places, ${filteredPlaces.length} are tourist attractions`);
+
+  return resultsToUse.slice(0, 50).map((place: any) => 
     monumentSchema.parse({
       pageid: place.pageid,
       title: place.title,
