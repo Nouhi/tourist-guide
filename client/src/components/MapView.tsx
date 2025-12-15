@@ -97,7 +97,7 @@ function MapController({ center, shouldRecenter, onViewportChange }: MapControll
       timeoutRef.current = setTimeout(() => {
         const mapCenter = map.getCenter();
         onViewportChange(mapCenter.lat, mapCenter.lng);
-      }, 500);
+      }, 2000); // 2 second debounce to reduce API calls
     };
 
     map.on("moveend", handleMoveEnd);

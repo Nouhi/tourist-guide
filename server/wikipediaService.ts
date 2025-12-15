@@ -23,7 +23,14 @@ async function throttledFetch(url: string): Promise<Response> {
   }
   
   lastRequestTime = Date.now();
-  return fetch(url);
+  
+  // Wikipedia API requires a proper User-Agent header
+  return fetch(url, {
+    headers: {
+      'User-Agent': 'TouristGuidePWA/1.0 (https://replit.com; contact@example.com)',
+      'Accept': 'application/json',
+    }
+  });
 }
 
 async function fetchWithRetry(url: string, retries = 4, delay = 2000): Promise<Response> {
