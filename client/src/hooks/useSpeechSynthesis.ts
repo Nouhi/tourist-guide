@@ -12,11 +12,11 @@ async function checkElevenLabsAvailable(): Promise<boolean> {
   }
 }
 
-async function generateElevenLabsSpeech(text: string, language: LanguageCode): Promise<Blob> {
+async function generateElevenLabsSpeech(text: string, language: LanguageCode, voiceId?: string): Promise<Blob> {
   const response = await fetch("/api/speech/generate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, language }),
+    body: JSON.stringify({ text, language, voiceId }),
   });
 
   if (!response.ok) {
@@ -103,7 +103,7 @@ export function useSpeechSynthesis() {
     window.speechSynthesis.speak(utterance);
   }, [findVoice]);
 
-  const speakWithElevenLabs = useCallback(async (text: string, lang: LanguageCode) => {
+  const speakWithElevenLabs = useCallback(async (text: string, lang: LanguageCode, voiceId?: string) => {
     if (!text) return;
 
     // Clean up previous audio
@@ -118,7 +118,7 @@ export function useSpeechSynthesis() {
     setAudioState("playing");
 
     try {
-      const blob = await generateElevenLabsSpeech(text, lang);
+      const blob = await generateElevenLabsSpeech(text, lang, voiceId);
       const url = URL.createObjectURL(blob);
       audioUrlRef.current = url;
 
@@ -149,9 +149,9 @@ export function useSpeechSynthesis() {
     }
   }, [speakWithWebSpeech]);
 
-  const speak = useCallback((text: string, lang: LanguageCode) => {
+  const speak = useCallback((text: string, lang: LanguageCode, voiceId?: string) => {
     if (useElevenLabs) {
-      speakWithElevenLabs(text, lang);
+      speakWithElevenLabs(text, lang, voiceId);
     } else {
       speakWithWebSpeech(text, lang);
     }
@@ -189,11 +189,11 @@ export function useSpeechSynthesis() {
     setIsLoading(false);
   }, [useElevenLabs]);
 
-  const togglePlayPause = useCallback((text: string, lang: LanguageCode) => {
+  const togglePlayPause = useCallback((text: string, lang: LanguageCode, voiceId?: string) => {
     if (isLoading) return;
     
     if (audioState === "idle") {
-      speak(text, lang);
+      speak(text, lang, voiceId);
     } else if (audioState === "playing") {
       pause();
     } else if (audioState === "paused") {

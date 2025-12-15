@@ -6,6 +6,7 @@ import { LanguageSelector } from "@/components/LanguageSelector";
 import { LocationButton } from "@/components/LocationButton";
 import { MonumentBottomSheet } from "@/components/MonumentBottomSheet";
 import { PermissionError } from "@/components/PermissionError";
+import { VoiceSelectorDialog, type Voice } from "@/components/VoiceSelectorDialog";
 import { useGeolocation } from "@/hooks/useGeolocation";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 import { fetchNearbyPlaces } from "@/lib/wikipediaService";
@@ -21,6 +22,9 @@ export default function Home() {
   const [shouldRecenter, setShouldRecenter] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [currentPlayingId, setCurrentPlayingId] = useState<number | null>(null);
+  const [showVoiceSelector, setShowVoiceSelector] = useState(false);
+  const [selectedVoice, setSelectedVoice] = useState<Voice | null>(null);
+  const [pendingPlayText, setPendingPlayText] = useState<{ text: string; lang: LanguageCode; monumentId?: number } | null>(null);
   
   const { latitude, longitude, error, loading, recenter, isTracking } = useGeolocation();
   const { toast } = useToast();
@@ -106,18 +110,46 @@ export default function Home() {
 
   const handleListPlayPause = useCallback((text: string, lang: LanguageCode, monumentId: number) => {
     if (currentPlayingId === monumentId && audioState === "playing") {
-      togglePlayPause(text, lang);
+      togglePlayPause(text, lang, selectedVoice?.voice_id);
+    } else if (currentPlayingId === monumentId && audioState === "paused") {
+      togglePlayPause(text, lang, selectedVoice?.voice_id);
+    } else if (!selectedVoice) {
+      stopAudio();
+      setPendingPlayText({ text, lang, monumentId });
+      setShowVoiceSelector(true);
     } else {
       stopAudio();
       setCurrentPlayingId(monumentId);
-      setTimeout(() => togglePlayPause(text, lang), 50);
+      setTimeout(() => togglePlayPause(text, lang, selectedVoice.voice_id), 50);
     }
-  }, [currentPlayingId, audioState, togglePlayPause, stopAudio]);
+  }, [currentPlayingId, audioState, togglePlayPause, stopAudio, selectedVoice]);
 
   const handleMapPlayPause = useCallback((text: string, lang: LanguageCode) => {
-    setCurrentPlayingId(null);
-    togglePlayPause(text, lang);
-  }, [togglePlayPause]);
+    if (audioState === "playing" || audioState === "paused") {
+      togglePlayPause(text, lang, selectedVoice?.voice_id);
+    } else if (!selectedVoice) {
+      setPendingPlayText({ text, lang });
+      setShowVoiceSelector(true);
+    } else {
+      setCurrentPlayingId(null);
+      togglePlayPause(text, lang, selectedVoice.voice_id);
+    }
+  }, [togglePlayPause, selectedVoice, audioState]);
+
+  const handleVoiceSelect = useCallback((voice: Voice) => {
+    setSelectedVoice(voice);
+    setShowVoiceSelector(false);
+    if (pendingPlayText) {
+      stopAudio();
+      if (pendingPlayText.monumentId !== undefined) {
+        setCurrentPlayingId(pendingPlayText.monumentId);
+      }
+      setTimeout(() => {
+        togglePlayPause(pendingPlayText.text, pendingPlayText.lang, voice.voice_id);
+        setPendingPlayText(null);
+      }, 50);
+    }
+  }, [pendingPlayText, togglePlayPause, stopAudio]);
 
   const handleStopAudio = useCallback(() => {
     stopAudio();
@@ -249,6 +281,16 @@ export default function Home() {
         isAudioSupported={isAudioSupported}
         onTogglePlayPause={handleMapPlayPause}
         onStopAudio={handleStopAudio}
+      />
+
+      <VoiceSelectorDialog
+        open={showVoiceSelector}
+        onClose={() => {
+          setShowVoiceSelector(false);
+          setPendingPlayText(null);
+        }}
+        onSelectVoice={handleVoiceSelect}
+        selectedVoiceId={selectedVoice?.voice_id}
       />
     </div>
   );

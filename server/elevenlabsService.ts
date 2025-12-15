@@ -1,18 +1,42 @@
 import type { LanguageCode } from "@shared/schema";
 
-const ELEVENLABS_API_URL = "https://api.elevenlabs.io/v1/text-to-speech";
-
-const VOICE_IDS: Record<LanguageCode, string> = {
-  en: "21m00Tcm4TlvDq8ikWAM", // Rachel - warm, natural English voice
-  fr: "pFZP5JQG7iQjIQuC4Bku", // Lily - French voice
-  es: "ThT5KcBeYPX3keUQqHPh", // Laura - Spanish voice
-};
+const ELEVENLABS_API_URL = "https://api.elevenlabs.io/v1";
 
 const MODEL_ID = "eleven_multilingual_v2";
 
+export interface Voice {
+  voice_id: string;
+  name: string;
+  category: string;
+  labels?: Record<string, string>;
+  preview_url?: string;
+}
+
+export async function getVoices(): Promise<Voice[]> {
+  const apiKey = process.env.ELEVENLABS_API_KEY;
+  
+  if (!apiKey) {
+    throw new Error("ELEVENLABS_API_KEY is not configured");
+  }
+
+  const response = await fetch(`${ELEVENLABS_API_URL}/voices`, {
+    headers: {
+      "xi-api-key": apiKey,
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch voices: ${response.status}`);
+  }
+
+  const data = await response.json();
+  return data.voices || [];
+}
+
 export async function generateSpeech(
   text: string,
-  language: LanguageCode
+  language: LanguageCode,
+  voiceId?: string
 ): Promise<Buffer> {
   const apiKey = process.env.ELEVENLABS_API_KEY;
   
@@ -20,9 +44,9 @@ export async function generateSpeech(
     throw new Error("ELEVENLABS_API_KEY is not configured");
   }
 
-  const voiceId = VOICE_IDS[language] || VOICE_IDS.en;
+  const selectedVoiceId = voiceId || "21m00Tcm4TlvDq8ikWAM"; // Default to Rachel
   
-  const response = await fetch(`${ELEVENLABS_API_URL}/${voiceId}`, {
+  const response = await fetch(`${ELEVENLABS_API_URL}/text-to-speech/${selectedVoiceId}`, {
     method: "POST",
     headers: {
       "xi-api-key": apiKey,

@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { z } from "zod";
 import { storage } from "./storage";
 import { validateNearbyParams, validateDetailParams } from "./wikipediaService";
-import { generateSpeech, isElevenLabsConfigured } from "./elevenlabsService";
+import { generateSpeech, isElevenLabsConfigured, getVoices } from "./elevenlabsService";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -63,15 +63,30 @@ export async function registerRoutes(
     res.json({ available: isElevenLabsConfigured() });
   });
 
+  // Get available voices
+  app.get("/api/speech/voices", async (_req, res) => {
+    try {
+      if (!isElevenLabsConfigured()) {
+        return res.status(503).json({ error: "ElevenLabs is not configured" });
+      }
+      const voices = await getVoices();
+      res.json(voices);
+    } catch (error) {
+      console.error("Error fetching voices:", error);
+      res.status(500).json({ error: "Failed to fetch voices" });
+    }
+  });
+
   // Generate speech using ElevenLabs
   app.post("/api/speech/generate", async (req, res) => {
     try {
       const schema = z.object({
         text: z.string().min(1).max(5000),
         language: z.enum(["en", "fr", "es"]).default("en"),
+        voiceId: z.string().optional(),
       });
 
-      const { text, language } = schema.parse(req.body);
+      const { text, language, voiceId } = schema.parse(req.body);
 
       if (!isElevenLabsConfigured()) {
         return res.status(503).json({ 
@@ -80,7 +95,7 @@ export async function registerRoutes(
         });
       }
 
-      const audioBuffer = await generateSpeech(text, language);
+      const audioBuffer = await generateSpeech(text, language, voiceId);
       
       res.set({
         "Content-Type": "audio/mpeg",
