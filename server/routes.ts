@@ -66,9 +66,6 @@ export async function registerRoutes(
   // Get available voices
   app.get("/api/speech/voices", async (_req, res) => {
     try {
-      if (!isElevenLabsConfigured()) {
-        return res.status(503).json({ error: "ElevenLabs is not configured" });
-      }
       const voices = await getVoices();
       res.json(voices);
     } catch (error) {
