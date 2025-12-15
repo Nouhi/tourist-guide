@@ -5,6 +5,38 @@ import { z } from "zod";
 const SEARCH_RADIUS = 5000;
 const MAX_RESULTS = 100;
 
+// Simple in-memory cache for rate limiting protection
+const cache = new Map<string, { data: any; timestamp: number }>();
+const CACHE_TTL = 60000; // 1 minute cache
+
+async function fetchWithRetry(url: string, retries = 3, delay = 1000): Promise<Response> {
+  for (let i = 0; i < retries; i++) {
+    const response = await fetch(url);
+    if (response.ok) return response;
+    if (response.status === 429) {
+      console.log(`Rate limited, waiting ${delay}ms before retry ${i + 1}/${retries}`);
+      await new Promise(resolve => setTimeout(resolve, delay));
+      delay *= 2; // Exponential backoff
+    } else {
+      throw new Error(`Wikipedia API error: ${response.status}`);
+    }
+  }
+  throw new Error("Wikipedia API rate limit exceeded after retries");
+}
+
+function getCached<T>(key: string): T | null {
+  const cached = cache.get(key);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+    return cached.data as T;
+  }
+  cache.delete(key);
+  return null;
+}
+
+function setCache(key: string, data: any): void {
+  cache.set(key, { data, timestamp: Date.now() });
+}
+
 // Keywords that indicate historical/tourist interest (case insensitive)
 const TOURIST_KEYWORDS = [
   // Buildings & Architecture
@@ -80,6 +112,17 @@ export async function fetchNearbyPlaces(
 ): Promise<Monument[]> {
   const { lat, lon, lang } = params;
   
+  // Round coordinates to reduce cache misses for nearby requests
+  const roundedLat = Math.round(lat * 100) / 100;
+  const roundedLon = Math.round(lon * 100) / 100;
+  const cacheKey = `nearby:${roundedLat}:${roundedLon}:${lang}`;
+  
+  const cached = getCached<Monument[]>(cacheKey);
+  if (cached) {
+    console.log("Returning cached nearby places");
+    return cached;
+  }
+  
   const baseUrl = `https://${lang}.wikipedia.org/w/api.php`;
   const queryParams = new URLSearchParams({
     action: "query",
@@ -91,12 +134,7 @@ export async function fetchNearbyPlaces(
     origin: "*",
   });
 
-  const response = await fetch(`${baseUrl}?${queryParams.toString()}`);
-  
-  if (!response.ok) {
-    throw new Error(`Wikipedia API error: ${response.status}`);
-  }
-
+  const response = await fetchWithRetry(`${baseUrl}?${queryParams.toString()}`);
   const data = await response.json();
   const places = data.query?.geosearch || [];
 
@@ -108,7 +146,7 @@ export async function fetchNearbyPlaces(
 
   console.log(`Found ${places.length} places, ${filteredPlaces.length} are tourist attractions`);
 
-  return resultsToUse.slice(0, 50).map((place: any) => 
+  const results = resultsToUse.slice(0, 50).map((place: any) => 
     monumentSchema.parse({
       pageid: place.pageid,
       title: place.title,
@@ -117,12 +155,21 @@ export async function fetchNearbyPlaces(
       dist: place.dist,
     })
   );
+  
+  setCache(cacheKey, results);
+  return results;
 }
 
 export async function fetchPlaceDetails(
   params: DetailQueryParams
 ): Promise<MonumentDetail | null> {
   const { pageId, lang } = params;
+  
+  const cacheKey = `detail:${pageId}:${lang}`;
+  const cached = getCached<MonumentDetail>(cacheKey);
+  if (cached) {
+    return cached;
+  }
   
   const baseUrl = `https://${lang}.wikipedia.org/w/api.php`;
   const queryParams = new URLSearchParams({
@@ -138,12 +185,7 @@ export async function fetchPlaceDetails(
     origin: "*",
   });
 
-  const response = await fetch(`${baseUrl}?${queryParams.toString()}`);
-  
-  if (!response.ok) {
-    throw new Error(`Wikipedia API error: ${response.status}`);
-  }
-
+  const response = await fetchWithRetry(`${baseUrl}?${queryParams.toString()}`);
   const data = await response.json();
   const pages = data.query?.pages;
 
@@ -153,7 +195,7 @@ export async function fetchPlaceDetails(
 
   const page = pages[pageId];
 
-  return monumentDetailSchema.parse({
+  const result = monumentDetailSchema.parse({
     pageid: page.pageid,
     title: page.title,
     extract: page.extract || "No description available.",
@@ -167,4 +209,7 @@ export async function fetchPlaceDetails(
       lon: page.coordinates[0].lon,
     } : undefined,
   });
+  
+  setCache(cacheKey, result);
+  return result;
 }
