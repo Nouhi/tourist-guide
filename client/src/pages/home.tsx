@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Loader2, Map, AlertCircle } from "lucide-react";
+import { Loader2, Map, AlertCircle, Compass, Volume2, ChevronDown } from "lucide-react";
 import { MapView } from "@/components/MapView";
 import { MonumentList } from "@/components/MonumentList";
 import { LanguageSelector } from "@/components/LanguageSelector";
@@ -11,6 +11,7 @@ import { useGeolocation } from "@/hooks/useGeolocation";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 import { fetchNearbyPlaces } from "@/lib/wikipediaService";
 import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
 import type { Monument, LanguageCode } from "@shared/schema";
 
 export default function Home() {
@@ -195,8 +196,39 @@ export default function Home() {
     latitude && longitude ? [latitude, longitude] : null;
 
   return (
-    <div className="flex flex-col w-full h-screen overflow-hidden">
-      <div className="relative h-[75%] flex-shrink-0">
+    <div className="flex flex-col w-full h-screen overflow-hidden bg-background">
+      {/* Header */}
+      <header className="flex items-center justify-between gap-2 px-4 py-3 border-b bg-background/95 backdrop-blur-sm z-10">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
+            <Compass className="w-5 h-5 text-primary" />
+          </div>
+          <div>
+            <h1 className="font-semibold text-base leading-tight" data-testid="text-app-title">Tourist Guide</h1>
+            <p className="text-xs text-muted-foreground">Discover nearby monuments</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            onClick={() => setShowVoiceSelector(true)}
+            data-testid="button-change-voice"
+          >
+            <Volume2 className="w-4 h-4" />
+            <span className="max-w-[80px] truncate">{selectedVoice?.name || "Voice"}</span>
+            <ChevronDown className="w-3 h-3 opacity-50" />
+          </Button>
+          <LanguageSelector
+            currentLanguage={language}
+            onLanguageChange={handleLanguageChange}
+            compact
+          />
+        </div>
+      </header>
+
+      <div className="relative flex-1 min-h-0">
         <MapView
           userLocation={userLocation}
           monuments={monuments}
@@ -208,11 +240,6 @@ export default function Home() {
           onTogglePlayPause={handleMapPlayPause}
           onStopAudio={handleStopAudio}
           onViewportChange={handleViewportChange}
-        />
-
-        <LanguageSelector
-          currentLanguage={language}
-          onLanguageChange={handleLanguageChange}
         />
 
         <LocationButton
@@ -259,7 +286,7 @@ export default function Home() {
         )}
       </div>
 
-      <div className="h-[25%] flex-shrink-0">
+      <div className="h-[200px] flex-shrink-0 border-t shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
         <MonumentList
           monuments={monuments}
           language={language}

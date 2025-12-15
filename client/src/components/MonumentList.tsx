@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { Play, Pause, Landmark, Loader2 } from "lucide-react";
+import { Play, Pause, Landmark, Loader2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 import { fetchPlaceDetails } from "@/lib/wikipediaService";
 import type { Monument, MonumentDetail, LanguageCode, AudioState } from "@shared/schema";
 
@@ -39,13 +40,19 @@ function MonumentListItem({
   const isPlaying = audioState === "playing" && currentPlayingId === monument.pageid;
   const hasText = detail?.extract && detail.extract.trim().length > 0 && detail.extract !== "No description available.";
 
+  const distanceText = monument.dist 
+    ? monument.dist < 1000
+      ? `${Math.round(monument.dist)}m`
+      : `${(monument.dist / 1000).toFixed(1)}km`
+    : null;
+
   return (
     <div
-      className="flex items-center gap-3 p-3 border-b last:border-b-0 hover-elevate active-elevate-2 cursor-pointer"
+      className="flex items-center gap-3 px-4 py-3 hover-elevate active-elevate-2 cursor-pointer"
       onClick={() => onClick(monument)}
       data-testid={`list-item-${monument.pageid}`}
     >
-      <div className="w-16 h-16 flex-shrink-0 rounded-md overflow-hidden bg-muted">
+      <div className="w-14 h-14 flex-shrink-0 rounded-lg overflow-hidden bg-muted shadow-sm">
         {loading ? (
           <Skeleton className="w-full h-full" />
         ) : detail?.thumbnail ? (
@@ -57,31 +64,30 @@ function MonumentListItem({
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5">
-            <Landmark className="w-6 h-6 text-primary/50" />
+            <Landmark className="w-5 h-5 text-primary/50" />
           </div>
         )}
       </div>
 
       <div className="flex-1 min-w-0">
         <h4
-          className="font-medium text-sm truncate"
+          className="font-medium text-sm truncate leading-tight"
           data-testid={`text-list-title-${monument.pageid}`}
         >
           {monument.title}
         </h4>
-        {monument.dist && (
-          <p className="text-xs text-muted-foreground">
-            {monument.dist < 1000
-              ? `${Math.round(monument.dist)}m away`
-              : `${(monument.dist / 1000).toFixed(1)}km away`}
-          </p>
+        {distanceText && (
+          <div className="flex items-center gap-1 mt-1">
+            <MapPin className="w-3 h-3 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground">{distanceText}</span>
+          </div>
         )}
       </div>
 
       {isAudioSupported && (
         <Button
           size="icon"
-          variant={isPlaying ? "default" : "outline"}
+          variant={isPlaying ? "default" : "ghost"}
           className={`flex-shrink-0 ${isPlaying ? "animate-pulse" : ""}`}
           onClick={(e) => {
             e.stopPropagation();
@@ -127,14 +133,17 @@ export function MonumentList({
   const top10 = monuments.slice(0, 10);
 
   return (
-    <div className="h-full flex flex-col bg-background border-t">
-      <div className="px-4 py-2 border-b bg-muted/30">
-        <h3 className="font-semibold text-sm" data-testid="text-nearby-title">
-          Nearby Places
-        </h3>
-        <p className="text-xs text-muted-foreground">
-          {isLoading ? "Searching..." : `${top10.length} closest monuments`}
-        </p>
+    <div className="h-full flex flex-col bg-background">
+      <div className="flex items-center justify-between gap-2 px-4 py-2 bg-muted/50">
+        <div className="flex items-center gap-2">
+          <Landmark className="w-4 h-4 text-primary" />
+          <h3 className="font-semibold text-sm" data-testid="text-nearby-title">
+            Nearby Places
+          </h3>
+        </div>
+        <Badge variant="secondary" className="text-xs">
+          {isLoading ? "..." : top10.length}
+        </Badge>
       </div>
 
       <ScrollArea className="flex-1">
@@ -142,22 +151,25 @@ export function MonumentList({
           <div className="p-4 space-y-3">
             {[1, 2, 3].map((i) => (
               <div key={i} className="flex items-center gap-3">
-                <Skeleton className="w-16 h-16 rounded-md" />
+                <Skeleton className="w-14 h-14 rounded-lg" />
                 <div className="flex-1 space-y-2">
                   <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-1/2" />
+                  <Skeleton className="h-3 w-1/3" />
                 </div>
                 <Skeleton className="w-9 h-9 rounded-md" />
               </div>
             ))}
           </div>
         ) : top10.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
-            <Landmark className="w-10 h-10 mb-2 opacity-50" />
-            <p className="text-sm">No monuments found nearby</p>
+          <div className="flex flex-col items-center justify-center h-full py-6 text-muted-foreground">
+            <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-3">
+              <Landmark className="w-6 h-6 opacity-50" />
+            </div>
+            <p className="text-sm font-medium">No monuments nearby</p>
+            <p className="text-xs mt-1">Try exploring a different area</p>
           </div>
         ) : (
-          <div>
+          <div className="divide-y divide-border/50">
             {top10.map((monument) => (
               <MonumentListItem
                 key={monument.pageid}
