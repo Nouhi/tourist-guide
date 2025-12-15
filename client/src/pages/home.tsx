@@ -7,6 +7,7 @@ import { LocationButton } from "@/components/LocationButton";
 import { MonumentBottomSheet } from "@/components/MonumentBottomSheet";
 import { PermissionError } from "@/components/PermissionError";
 import { VoiceSelectorDialog, type Voice } from "@/components/VoiceSelectorDialog";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useGeolocation } from "@/hooks/useGeolocation";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 import { fetchNearbyPlaces } from "@/lib/wikipediaService";
@@ -208,7 +209,7 @@ export default function Home() {
             <p className="text-xs text-muted-foreground">Discover nearby monuments</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           <Button
             variant="outline"
             size="sm"
@@ -225,6 +226,7 @@ export default function Home() {
             onLanguageChange={handleLanguageChange}
             compact
           />
+          <ThemeToggle />
         </div>
       </header>
 
