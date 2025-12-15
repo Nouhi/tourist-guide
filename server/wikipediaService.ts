@@ -5,20 +5,44 @@ import { z } from "zod";
 const SEARCH_RADIUS = 5000;
 const MAX_RESULTS = 100;
 
-// Simple in-memory cache for rate limiting protection
+// In-memory cache with longer TTL for rate limiting protection
 const cache = new Map<string, { data: any; timestamp: number }>();
-const CACHE_TTL = 60000; // 1 minute cache
+const CACHE_TTL = 5 * 60 * 1000; // 5 minute cache
 
-async function fetchWithRetry(url: string, retries = 3, delay = 1000): Promise<Response> {
+// Request queue to throttle API calls
+let lastRequestTime = 0;
+const MIN_REQUEST_INTERVAL = 500; // Minimum 500ms between requests
+
+async function throttledFetch(url: string): Promise<Response> {
+  const now = Date.now();
+  const timeSinceLastRequest = now - lastRequestTime;
+  
+  if (timeSinceLastRequest < MIN_REQUEST_INTERVAL) {
+    const waitTime = MIN_REQUEST_INTERVAL - timeSinceLastRequest;
+    await new Promise(resolve => setTimeout(resolve, waitTime));
+  }
+  
+  lastRequestTime = Date.now();
+  return fetch(url);
+}
+
+async function fetchWithRetry(url: string, retries = 4, delay = 2000): Promise<Response> {
   for (let i = 0; i < retries; i++) {
-    const response = await fetch(url);
-    if (response.ok) return response;
-    if (response.status === 429) {
-      console.log(`Rate limited, waiting ${delay}ms before retry ${i + 1}/${retries}`);
+    try {
+      const response = await throttledFetch(url);
+      if (response.ok) return response;
+      if (response.status === 429) {
+        console.log(`Rate limited, waiting ${delay}ms before retry ${i + 1}/${retries}`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        delay *= 2; // Exponential backoff
+      } else {
+        throw new Error(`Wikipedia API error: ${response.status}`);
+      }
+    } catch (error: any) {
+      if (i === retries - 1) throw error;
+      console.log(`Request failed, retrying in ${delay}ms: ${error.message}`);
       await new Promise(resolve => setTimeout(resolve, delay));
-      delay *= 2; // Exponential backoff
-    } else {
-      throw new Error(`Wikipedia API error: ${response.status}`);
+      delay *= 2;
     }
   }
   throw new Error("Wikipedia API rate limit exceeded after retries");
