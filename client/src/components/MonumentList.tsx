@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Play, Pause, Landmark, Loader2, MapPin } from "lucide-react";
+import { Play, Pause, Landmark, Loader2, MapPin, Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -84,27 +84,41 @@ function MonumentListItem({
         )}
       </div>
 
-      {isAudioSupported && (
+      <div className="flex items-center gap-1 flex-shrink-0">
         <Button
           size="icon"
-          variant={isPlaying ? "default" : "ghost"}
-          className={`flex-shrink-0 ${isPlaying ? "animate-pulse" : ""}`}
+          variant="ghost"
           onClick={(e) => {
             e.stopPropagation();
-            if (hasText && detail?.extract) {
-              onTogglePlayPause(detail.extract, language, monument.pageid);
-            }
+            const url = `https://www.google.com/maps/dir/?api=1&destination=${monument.lat},${monument.lon}`;
+            window.open(url, '_blank');
           }}
-          disabled={loading || !hasText}
-          data-testid={`button-list-audio-${monument.pageid}`}
+          data-testid={`button-list-directions-${monument.pageid}`}
         >
-          {isPlaying ? (
-            <Pause className="w-4 h-4" />
-          ) : (
-            <Play className="w-4 h-4" />
-          )}
+          <Navigation className="w-4 h-4" />
         </Button>
-      )}
+        {isAudioSupported && (
+          <Button
+            size="icon"
+            variant={isPlaying ? "default" : "ghost"}
+            className={isPlaying ? "animate-pulse" : ""}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (hasText && detail?.extract) {
+                onTogglePlayPause(detail.extract, language, monument.pageid);
+              }
+            }}
+            disabled={loading || !hasText}
+            data-testid={`button-list-audio-${monument.pageid}`}
+          >
+            {isPlaying ? (
+              <Pause className="w-4 h-4" />
+            ) : (
+              <Play className="w-4 h-4" />
+            )}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
