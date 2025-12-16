@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState, useCallback, useRef } from "react";
-import { GoogleMap, useJsApiLoader, Marker, InfoWindow } from "@react-google-maps/api";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { GoogleMap, Marker, InfoWindow } from "@react-google-maps/api";
 import { Play, Pause, Square, Landmark, Loader2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fetchPlaceDetails } from "@/lib/wikipediaService";
 import { useTheme } from "@/components/ThemeProvider";
+import { useGoogleMaps } from "@/components/GoogleMapsProvider";
 import type { Monument, MonumentDetail, LanguageCode, AudioState } from "@shared/schema";
 
 const containerStyle = {
@@ -11,7 +12,7 @@ const containerStyle = {
   height: "100%",
 };
 
-const darkMapStyles = [
+const darkMapStyles: google.maps.MapTypeStyle[] = [
   { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
   { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
   { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
@@ -178,41 +179,16 @@ export function MapView({
   onStopAudio,
   onViewportChange,
 }: MapViewProps) {
-  const [apiKey, setApiKey] = useState<string | null>(null);
-  const [apiKeyError, setApiKeyError] = useState(false);
+  const { isLoaded } = useGoogleMaps();
   const [selectedMonument, setSelectedMonument] = useState<Monument | null>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const hasInitialized = useRef(false);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { theme } = useTheme();
 
-  const defaultCenter = useMemo(() => {
-    if (userLocation) {
-      return { lat: userLocation[0], lng: userLocation[1] };
-    }
-    return { lat: 48.8566, lng: 2.3522 }; // Paris default
-  }, [userLocation]);
-
-  // Fetch API key from server
-  useEffect(() => {
-    fetch("/api/config/maps")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.apiKey) {
-          setApiKey(data.apiKey);
-        } else {
-          setApiKeyError(true);
-        }
-      })
-      .catch(() => {
-        setApiKeyError(true);
-      });
-  }, []);
-
-  const { isLoaded, loadError } = useJsApiLoader({
-    id: "google-map-script",
-    googleMapsApiKey: apiKey || "",
-  });
+  const defaultCenter = userLocation 
+    ? { lat: userLocation[0], lng: userLocation[1] }
+    : { lat: 48.8566, lng: 2.3522 };
 
   const onLoad = useCallback((mapInstance: google.maps.Map) => {
     setMap(mapInstance);
@@ -222,7 +198,6 @@ export function MapView({
     setMap(null);
   }, []);
 
-  // Handle recentering
   useEffect(() => {
     if (!map || !userLocation) return;
 
@@ -235,7 +210,6 @@ export function MapView({
     }
   }, [map, userLocation, shouldRecenter]);
 
-  // Handle viewport change with debounce
   useEffect(() => {
     if (!map || !onViewportChange) return;
 
@@ -261,7 +235,6 @@ export function MapView({
     };
   }, [map, onViewportChange]);
 
-  // Update map styles when theme changes
   useEffect(() => {
     if (map) {
       map.setOptions({
@@ -275,31 +248,12 @@ export function MapView({
     onMonumentClick(monument);
   };
 
-  if (apiKeyError) {
+  if (!isLoaded) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-muted">
         <div className="text-center p-6">
           <MapPin className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-          <p className="text-muted-foreground">Google Maps API key not configured</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!apiKey || !isLoaded) {
-    return (
-      <div className="w-full h-full flex items-center justify-center bg-muted">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="w-full h-full flex items-center justify-center bg-muted">
-        <div className="text-center p-6">
-          <MapPin className="w-12 h-12 text-destructive mx-auto mb-4" />
-          <p className="text-destructive">Failed to load Google Maps</p>
+          <p className="text-muted-foreground">Google Maps not available</p>
         </div>
       </div>
     );
