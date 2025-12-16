@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { GoogleMap, Marker, InfoWindow } from "@react-google-maps/api";
-import { Play, Pause, Square, Landmark, Loader2, MapPin } from "lucide-react";
+import { Play, Pause, Square, Landmark, Loader2, MapPin, Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fetchPlaceDetails } from "@/lib/wikipediaService";
 import { useTheme } from "@/components/ThemeProvider";
@@ -110,6 +110,21 @@ function MonumentInfoContent({
           {detail?.extract || "No description available."}
         </p>
       )}
+
+      {/* Get Directions Button */}
+      <Button
+        size="sm"
+        variant="outline"
+        className="w-full gap-2 mb-2"
+        onClick={() => {
+          const url = `https://www.google.com/maps/dir/?api=1&destination=${monument.lat},${monument.lon}`;
+          window.open(url, '_blank');
+        }}
+        data-testid={`button-directions-${monument.pageid}`}
+      >
+        <Navigation className="w-4 h-4" />
+        Get Directions
+      </Button>
 
       {isAudioSupported && hasText && !loading && !error && (
         <div className="flex items-center gap-2 pt-2 border-t">
@@ -313,14 +328,19 @@ export function MapView({
             onClick={() => handleMarkerClick(monument)}
             icon={{
               url: "data:image/svg+xml," + encodeURIComponent(`
-                <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
-                  <path d="M20 0 C31 0 40 9 40 20 C40 31 31 40 20 40 C9 40 0 31 0 20 C0 9 9 0 20 0" fill="#3b82f6" stroke="white" stroke-width="3"/>
-                  <circle cx="20" cy="16" r="6" fill="white"/>
-                  <rect x="17" y="22" width="6" height="10" fill="white"/>
+                <svg xmlns="http://www.w3.org/2000/svg" width="40" height="48" viewBox="0 0 40 48">
+                  <!-- Pin shape background -->
+                  <path d="M20 0 C31 0 40 9 40 20 C40 31 28 40 20 48 C12 40 0 31 0 20 C0 9 9 0 20 0" fill="#b45309" stroke="white" stroke-width="2"/>
+                  <!-- Classical column icon -->
+                  <rect x="12" y="10" width="16" height="3" rx="1" fill="white"/>
+                  <rect x="14" y="13" width="3" height="14" fill="white"/>
+                  <rect x="18.5" y="13" width="3" height="14" fill="white"/>
+                  <rect x="23" y="13" width="3" height="14" fill="white"/>
+                  <rect x="12" y="27" width="16" height="3" rx="1" fill="white"/>
                 </svg>
               `),
-              scaledSize: new google.maps.Size(36, 36),
-              anchor: new google.maps.Point(18, 36),
+              scaledSize: new google.maps.Size(36, 44),
+              anchor: new google.maps.Point(18, 44),
             }}
           />
         ))}
