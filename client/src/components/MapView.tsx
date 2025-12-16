@@ -182,13 +182,10 @@ export function MapView({
   const { isLoaded } = useGoogleMaps();
   const [selectedMonument, setSelectedMonument] = useState<Monument | null>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
+  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number }>({ lat: 48.8566, lng: 2.3522 });
   const hasInitialized = useRef(false);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { theme } = useTheme();
-
-  const defaultCenter = userLocation 
-    ? { lat: userLocation[0], lng: userLocation[1] }
-    : { lat: 48.8566, lng: 2.3522 };
 
   const onLoad = useCallback((mapInstance: google.maps.Map) => {
     setMap(mapInstance);
@@ -198,16 +195,26 @@ export function MapView({
     setMap(null);
   }, []);
 
+  // Only set center on initial load or when user explicitly requests recenter
   useEffect(() => {
     if (!map || !userLocation) return;
 
     if (!hasInitialized.current) {
-      map.setCenter({ lat: userLocation[0], lng: userLocation[1] });
+      const newCenter = { lat: userLocation[0], lng: userLocation[1] };
+      map.setCenter(newCenter);
+      setMapCenter(newCenter);
       map.setZoom(14);
       hasInitialized.current = true;
-    } else if (shouldRecenter) {
-      map.panTo({ lat: userLocation[0], lng: userLocation[1] });
     }
+  }, [map, userLocation]);
+
+  // Handle explicit recenter request (when user clicks location button)
+  useEffect(() => {
+    if (!map || !userLocation || !shouldRecenter) return;
+    
+    const newCenter = { lat: userLocation[0], lng: userLocation[1] };
+    map.panTo(newCenter);
+    setMapCenter(newCenter);
   }, [map, userLocation, shouldRecenter]);
 
   const onViewportChangeRef = useRef(onViewportChange);
@@ -222,9 +229,14 @@ export function MapView({
       }
       timeoutRef.current = setTimeout(() => {
         const center = map.getCenter();
-        if (center && onViewportChangeRef.current) {
-          console.log("Map viewport changed:", center.lat(), center.lng());
-          onViewportChangeRef.current(center.lat(), center.lng());
+        if (center) {
+          // Sync mapCenter with actual map position to prevent snapping back after user drags
+          setMapCenter({ lat: center.lat(), lng: center.lng() });
+          
+          if (onViewportChangeRef.current) {
+            console.log("Map viewport changed:", center.lat(), center.lng());
+            onViewportChangeRef.current(center.lat(), center.lng());
+          }
         }
       }, 800);
     };
@@ -267,7 +279,7 @@ export function MapView({
     <div className="w-full h-full relative">
       <GoogleMap
         mapContainerStyle={containerStyle}
-        center={defaultCenter}
+        center={mapCenter}
         zoom={14}
         onLoad={onLoad}
         onUnmount={onUnmount}
