@@ -9,7 +9,7 @@ interface LocationButtonProps {
 
 export function LocationButton({ onClick, isLoading, isTracking }: LocationButtonProps) {
   return (
-    <div className="absolute bottom-28 left-4 z-[1000]">
+    <div className="absolute bottom-4 left-4 z-[1000]">
       <Button
         size="icon"
         variant="secondary"
