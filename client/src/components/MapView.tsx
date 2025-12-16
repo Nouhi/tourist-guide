@@ -210,8 +210,11 @@ export function MapView({
     }
   }, [map, userLocation, shouldRecenter]);
 
+  const onViewportChangeRef = useRef(onViewportChange);
+  onViewportChangeRef.current = onViewportChange;
+
   useEffect(() => {
-    if (!map || !onViewportChange) return;
+    if (!map) return;
 
     const handleIdle = () => {
       if (timeoutRef.current) {
@@ -219,10 +222,11 @@ export function MapView({
       }
       timeoutRef.current = setTimeout(() => {
         const center = map.getCenter();
-        if (center) {
-          onViewportChange(center.lat(), center.lng());
+        if (center && onViewportChangeRef.current) {
+          console.log("Map viewport changed:", center.lat(), center.lng());
+          onViewportChangeRef.current(center.lat(), center.lng());
         }
-      }, 2000);
+      }, 800);
     };
 
     const listener = map.addListener("idle", handleIdle);
@@ -233,7 +237,7 @@ export function MapView({
         clearTimeout(timeoutRef.current);
       }
     };
-  }, [map, onViewportChange]);
+  }, [map]);
 
   useEffect(() => {
     if (map) {

@@ -39,8 +39,9 @@ const detailCache = new Map<string, { data: MonumentDetail; timestamp: number }>
 const CACHE_TTL = 5 * 60 * 1000;
 
 function getCacheKey(lat: number, lon: number, lang: string): string {
-  const roundedLat = Math.round(lat * 100) / 100;
-  const roundedLon = Math.round(lon * 100) / 100;
+  // Round to 3 decimal places (~100m precision) for better cache granularity
+  const roundedLat = Math.round(lat * 1000) / 1000;
+  const roundedLon = Math.round(lon * 1000) / 1000;
   return `${roundedLat}:${roundedLon}:${lang}`;
 }
 
