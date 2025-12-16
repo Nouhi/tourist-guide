@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import type { GeolocationState } from "@shared/schema";
 
 const DEBOUNCE_MS = 3000;
+const HIGH_ACCURACY_TIMEOUT = 15000;
+const LOW_ACCURACY_TIMEOUT = 30000;
 
 export function useGeolocation() {
   const [state, setState] = useState<GeolocationState>({
@@ -13,6 +15,7 @@ export function useGeolocation() {
 
   const [watchId, setWatchId] = useState<number | null>(null);
   const lastUpdateRef = useRef<number>(0);
+  const retryCountRef = useRef<number>(0);
 
   const updatePosition = useCallback((position: GeolocationPosition) => {
     const now = Date.now();
@@ -21,6 +24,7 @@ export function useGeolocation() {
     }
     
     lastUpdateRef.current = now;
+    retryCountRef.current = 0;
     setState({
       latitude: position.coords.latitude,
       longitude: position.coords.longitude,
@@ -29,7 +33,23 @@ export function useGeolocation() {
     });
   }, []);
 
-  const handleError = useCallback((error: GeolocationPositionError) => {
+  const handleError = useCallback((error: GeolocationPositionError, useHighAccuracy: boolean = true) => {
+    // If high accuracy failed with timeout, try low accuracy
+    if (error.code === error.TIMEOUT && useHighAccuracy && retryCountRef.current < 2) {
+      retryCountRef.current++;
+      console.log("High accuracy timed out, trying low accuracy...");
+      navigator.geolocation.getCurrentPosition(
+        updatePosition,
+        (err) => handleError(err, false),
+        {
+          enableHighAccuracy: false,
+          timeout: LOW_ACCURACY_TIMEOUT,
+          maximumAge: 60000,
+        }
+      );
+      return;
+    }
+
     let errorMessage = "Unable to get your location";
     
     switch (error.code) {
@@ -40,7 +60,7 @@ export function useGeolocation() {
         errorMessage = "Location information unavailable. Please try again.";
         break;
       case error.TIMEOUT:
-        errorMessage = "Location request timed out. Please try again.";
+        errorMessage = "Location request timed out. Please check your GPS settings and try again.";
         break;
     }
     
@@ -50,7 +70,7 @@ export function useGeolocation() {
       error: errorMessage,
       loading: false,
     });
-  }, []);
+  }, [updatePosition]);
 
   const startWatching = useCallback(() => {
     if (!navigator.geolocation) {
@@ -64,20 +84,29 @@ export function useGeolocation() {
     }
 
     setState(prev => ({ ...prev, loading: true }));
+    retryCountRef.current = 0;
 
-    // Get initial position
-    navigator.geolocation.getCurrentPosition(updatePosition, handleError, {
-      enableHighAccuracy: true,
-      timeout: 10000,
-      maximumAge: 0,
-    });
+    // Get initial position with high accuracy first
+    navigator.geolocation.getCurrentPosition(
+      updatePosition,
+      (err) => handleError(err, true),
+      {
+        enableHighAccuracy: true,
+        timeout: HIGH_ACCURACY_TIMEOUT,
+        maximumAge: 0,
+      }
+    );
 
-    // Watch for position changes
-    const id = navigator.geolocation.watchPosition(updatePosition, handleError, {
-      enableHighAccuracy: true,
-      timeout: 10000,
-      maximumAge: DEBOUNCE_MS,
-    });
+    // Watch for position changes with lower accuracy for better battery/reliability
+    const id = navigator.geolocation.watchPosition(
+      updatePosition,
+      (err) => handleError(err, false),
+      {
+        enableHighAccuracy: false,
+        timeout: LOW_ACCURACY_TIMEOUT,
+        maximumAge: DEBOUNCE_MS,
+      }
+    );
 
     setWatchId(id);
   }, [updatePosition, handleError]);
@@ -93,7 +122,9 @@ export function useGeolocation() {
     if (!navigator.geolocation) return;
     
     setState(prev => ({ ...prev, loading: true }));
+    retryCountRef.current = 0;
     
+    // Try high accuracy first, fall back to low accuracy
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setState({
@@ -103,11 +134,12 @@ export function useGeolocation() {
           loading: false,
         });
         lastUpdateRef.current = Date.now();
+        retryCountRef.current = 0;
       },
-      handleError,
+      (err) => handleError(err, true),
       {
         enableHighAccuracy: true,
-        timeout: 10000,
+        timeout: HIGH_ACCURACY_TIMEOUT,
         maximumAge: 0,
       }
     );
