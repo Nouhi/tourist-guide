@@ -97,7 +97,6 @@ export default function Home() {
 
   const handleMonumentClick = useCallback((monument: Monument) => {
     setSelectedMonument(monument);
-    setIsSheetOpen(true);
   }, []);
 
   const handleCloseSheet = useCallback(() => {
