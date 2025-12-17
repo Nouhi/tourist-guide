@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Loader2, Map, AlertCircle, Compass, Volume2, ChevronDown, Radio } from "lucide-react";
+import { Loader2, Map, AlertCircle, Compass, Volume2, ChevronDown } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MapView } from "@/components/MapView";
 import { MonumentList } from "@/components/MonumentList";
@@ -318,20 +318,6 @@ export default function Home() {
                 </motion.div>
               </div>
               
-              {/* Loading text */}
-              <motion.div
-                className="absolute bottom-1/3 left-1/2 -translate-x-1/2"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.2 }}
-              >
-                <div className="bg-background/90 backdrop-blur-md px-6 py-3 rounded-full shadow-lg border">
-                  <div className="flex items-center gap-3">
-                    <Radio className="w-4 h-4 text-primary animate-pulse" />
-                    <span className="text-sm font-medium">Preparing audio guide...</span>
-                  </div>
-                </div>
-              </motion.div>
             </motion.div>
           )}
         </AnimatePresence>
