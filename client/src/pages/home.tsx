@@ -99,6 +99,11 @@ export default function Home() {
     setSelectedMonument(monument);
   }, []);
 
+  const handleListMonumentClick = useCallback((monument: Monument) => {
+    setSelectedMonument(monument);
+    setIsSheetOpen(true);
+  }, []);
+
   const handleCloseSheet = useCallback(() => {
     setIsSheetOpen(false);
     stopAudio();
@@ -368,7 +373,7 @@ export default function Home() {
           isAudioSupported={isAudioSupported}
           isLoading={isLoadingPlaces}
           onTogglePlayPause={handleListPlayPause}
-          onMonumentClick={handleMonumentClick}
+          onMonumentClick={handleListMonumentClick}
         />
       </div>
 
