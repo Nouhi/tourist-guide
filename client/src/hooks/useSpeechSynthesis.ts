@@ -26,6 +26,27 @@ async function generateElevenLabsSpeech(text: string, language: LanguageCode, vo
   return await response.blob();
 }
 
+async function generateTourGuideSummary(title: string, content: string, language: LanguageCode): Promise<string> {
+  try {
+    const response = await fetch("/api/ai/tour-summary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, content, language }),
+    });
+
+    if (!response.ok) {
+      console.log("AI summary not available, using original content");
+      return content;
+    }
+
+    const data = await response.json();
+    return data.summary || content;
+  } catch (error) {
+    console.log("AI summary error, using original content:", error);
+    return content;
+  }
+}
+
 export function useSpeechSynthesis() {
   const [audioState, setAudioState] = useState<AudioState>("idle");
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
@@ -103,7 +124,7 @@ export function useSpeechSynthesis() {
     window.speechSynthesis.speak(utterance);
   }, [findVoice]);
 
-  const speakWithElevenLabs = useCallback(async (text: string, lang: LanguageCode, voiceId?: string) => {
+  const speakWithElevenLabs = useCallback(async (text: string, lang: LanguageCode, voiceId?: string, title?: string) => {
     if (!text) return;
 
     // Clean up previous audio
@@ -118,7 +139,15 @@ export function useSpeechSynthesis() {
     setAudioState("playing");
 
     try {
-      const blob = await generateElevenLabsSpeech(text, lang, voiceId);
+      // Generate AI tour guide summary if title is provided
+      let speechText = text;
+      if (title) {
+        console.log("Generating AI tour guide summary for:", title);
+        speechText = await generateTourGuideSummary(title, text, lang);
+        console.log("AI summary generated");
+      }
+
+      const blob = await generateElevenLabsSpeech(speechText, lang, voiceId);
       const url = URL.createObjectURL(blob);
       audioUrlRef.current = url;
 
@@ -149,9 +178,9 @@ export function useSpeechSynthesis() {
     }
   }, [speakWithWebSpeech]);
 
-  const speak = useCallback((text: string, lang: LanguageCode, voiceId?: string) => {
+  const speak = useCallback((text: string, lang: LanguageCode, voiceId?: string, title?: string) => {
     if (useElevenLabs) {
-      speakWithElevenLabs(text, lang, voiceId);
+      speakWithElevenLabs(text, lang, voiceId, title);
     } else {
       speakWithWebSpeech(text, lang);
     }
@@ -189,11 +218,11 @@ export function useSpeechSynthesis() {
     setIsLoading(false);
   }, [useElevenLabs]);
 
-  const togglePlayPause = useCallback((text: string, lang: LanguageCode, voiceId?: string) => {
+  const togglePlayPause = useCallback((text: string, lang: LanguageCode, voiceId?: string, title?: string) => {
     if (isLoading) return;
     
     if (audioState === "idle") {
-      speak(text, lang, voiceId);
+      speak(text, lang, voiceId, title);
     } else if (audioState === "playing") {
       pause();
     } else if (audioState === "paused") {

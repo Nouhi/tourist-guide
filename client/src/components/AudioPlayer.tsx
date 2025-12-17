@@ -7,8 +7,9 @@ interface AudioPlayerProps {
   language: LanguageCode;
   audioState: AudioState;
   isSupported: boolean;
-  onTogglePlayPause: (text: string, lang: LanguageCode) => void;
+  onTogglePlayPause: (text: string, lang: LanguageCode, title?: string) => void;
   onStop: () => void;
+  title?: string;
 }
 
 export function AudioPlayer({
@@ -18,6 +19,7 @@ export function AudioPlayer({
   isSupported,
   onTogglePlayPause,
   onStop,
+  title,
 }: AudioPlayerProps) {
   const hasText = text && text.trim().length > 0 && text !== "No description available.";
 
@@ -57,7 +59,7 @@ export function AudioPlayer({
       <Button
         size="icon"
         variant="default"
-        onClick={() => onTogglePlayPause(text, language)}
+        onClick={() => onTogglePlayPause(text, language, title)}
         className={`w-16 h-16 rounded-full shadow-lg ${
           audioState === "playing" ? "animate-pulse" : ""
         }`}

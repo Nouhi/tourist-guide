@@ -5,6 +5,7 @@ import { z } from "zod";
 import { storage } from "./storage";
 import { validateNearbyParams, validateDetailParams } from "./wikipediaService";
 import { generateSpeech, isElevenLabsConfigured, getVoices } from "./elevenlabsService";
+import { generateTourGuideSummary, isAIConfigured } from "./aiService";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -79,6 +80,38 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching voices:", error);
       res.status(500).json({ error: "Failed to fetch voices" });
+    }
+  });
+
+  // Generate AI tour guide summary
+  app.post("/api/ai/tour-summary", async (req, res) => {
+    try {
+      const schema = z.object({
+        title: z.string().min(1),
+        content: z.string().min(1),
+        language: z.enum(["en", "fr", "es"]).default("en"),
+      });
+
+      const { title, content, language } = schema.parse(req.body);
+
+      if (!isAIConfigured()) {
+        return res.status(503).json({ 
+          error: "AI is not configured",
+          fallback: content 
+        });
+      }
+
+      const summary = await generateTourGuideSummary(title, content, language);
+      res.json({ summary });
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ 
+          error: "Invalid parameters", 
+          details: error.errors 
+        });
+      }
+      console.error("Error generating tour summary:", error);
+      res.status(500).json({ error: "Failed to generate tour summary" });
     }
   });
 

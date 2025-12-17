@@ -14,7 +14,7 @@ interface MonumentBottomSheetProps {
   onClose: () => void;
   audioState: AudioState;
   isAudioSupported: boolean;
-  onTogglePlayPause: (text: string, lang: LanguageCode) => void;
+  onTogglePlayPause: (text: string, lang: LanguageCode, title?: string) => void;
   onStopAudio: () => void;
 }
 
@@ -181,6 +181,7 @@ export function MonumentBottomSheet({
                 isSupported={isAudioSupported}
                 onTogglePlayPause={onTogglePlayPause}
                 onStop={onStopAudio}
+                title={detail?.title || monument?.title}
               />
 
               <div className="pt-2 border-t">

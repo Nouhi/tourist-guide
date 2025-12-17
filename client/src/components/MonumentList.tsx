@@ -13,7 +13,7 @@ interface MonumentListItemProps {
   audioState: AudioState;
   currentPlayingId: number | null;
   isAudioSupported: boolean;
-  onTogglePlayPause: (text: string, lang: LanguageCode, monumentId: number) => void;
+  onTogglePlayPause: (text: string, lang: LanguageCode, monumentId: number, title?: string) => void;
   onClick: (monument: Monument) => void;
 }
 
@@ -105,7 +105,7 @@ function MonumentListItem({
             onClick={(e) => {
               e.stopPropagation();
               if (hasText && detail?.extract) {
-                onTogglePlayPause(detail.extract, language, monument.pageid);
+                onTogglePlayPause(detail.extract, language, monument.pageid, monument.title);
               }
             }}
             disabled={loading || !hasText}
@@ -130,7 +130,7 @@ interface MonumentListProps {
   currentPlayingId: number | null;
   isAudioSupported: boolean;
   isLoading: boolean;
-  onTogglePlayPause: (text: string, lang: LanguageCode, monumentId: number) => void;
+  onTogglePlayPause: (text: string, lang: LanguageCode, monumentId: number, title?: string) => void;
   onMonumentClick: (monument: Monument) => void;
 }
 

@@ -110,27 +110,24 @@ export default function Home() {
     setTimeout(() => setShouldRecenter(false), 1500);
   }, [recenter]);
 
-  const handleListPlayPause = useCallback((text: string, lang: LanguageCode, monumentId: number) => {
+  const handleListPlayPause = useCallback((text: string, lang: LanguageCode, monumentId: number, title?: string) => {
     if (currentPlayingId === monumentId && audioState === "playing") {
-      togglePlayPause(text, lang, selectedVoice?.voice_id);
+      togglePlayPause(text, lang, selectedVoice?.voice_id, title);
     } else if (currentPlayingId === monumentId && audioState === "paused") {
-      togglePlayPause(text, lang, selectedVoice?.voice_id);
+      togglePlayPause(text, lang, selectedVoice?.voice_id, title);
     } else {
       stopAudio();
       setCurrentPlayingId(monumentId);
-      setTimeout(() => togglePlayPause(text, lang, selectedVoice?.voice_id), 50);
+      setTimeout(() => togglePlayPause(text, lang, selectedVoice?.voice_id, title), 50);
     }
   }, [currentPlayingId, audioState, togglePlayPause, stopAudio, selectedVoice]);
 
-  const handleMapPlayPause = useCallback((text: string, lang: LanguageCode) => {
+  const handleMapPlayPause = useCallback((text: string, lang: LanguageCode, title?: string) => {
     if (audioState === "playing" || audioState === "paused") {
-      togglePlayPause(text, lang, selectedVoice?.voice_id);
-    } else if (!selectedVoice) {
-      setPendingPlayText({ text, lang });
-      setShowVoiceSelector(true);
+      togglePlayPause(text, lang, selectedVoice?.voice_id, title);
     } else {
       setCurrentPlayingId(null);
-      togglePlayPause(text, lang, selectedVoice.voice_id);
+      togglePlayPause(text, lang, selectedVoice?.voice_id, title);
     }
   }, [togglePlayPause, selectedVoice, audioState]);
 
