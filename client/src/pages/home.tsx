@@ -115,14 +115,10 @@ export default function Home() {
       togglePlayPause(text, lang, selectedVoice?.voice_id);
     } else if (currentPlayingId === monumentId && audioState === "paused") {
       togglePlayPause(text, lang, selectedVoice?.voice_id);
-    } else if (!selectedVoice) {
-      stopAudio();
-      setPendingPlayText({ text, lang, monumentId });
-      setShowVoiceSelector(true);
     } else {
       stopAudio();
       setCurrentPlayingId(monumentId);
-      setTimeout(() => togglePlayPause(text, lang, selectedVoice.voice_id), 50);
+      setTimeout(() => togglePlayPause(text, lang, selectedVoice?.voice_id), 50);
     }
   }, [currentPlayingId, audioState, togglePlayPause, stopAudio, selectedVoice]);
 
