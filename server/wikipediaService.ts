@@ -150,7 +150,6 @@ export async function fetchNearbyPlaces(
   
   const cached = getCached<Monument[]>(cacheKey);
   if (cached) {
-    console.log("Returning cached nearby places");
     return cached;
   }
   

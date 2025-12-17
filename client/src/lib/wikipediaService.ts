@@ -53,7 +53,6 @@ export async function fetchNearbyPlaces(
   const cacheKey = getCacheKey(lat, lon, lang);
   const cached = nearbyCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
-    console.log("Returning cached nearby places");
     return cached.data;
   }
 

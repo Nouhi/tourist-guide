@@ -245,11 +245,9 @@ export function MapView({
       timeoutRef.current = setTimeout(() => {
         const center = map.getCenter();
         if (center) {
-          // Sync mapCenter with actual map position to prevent snapping back after user drags
           setMapCenter({ lat: center.lat(), lng: center.lng() });
           
           if (onViewportChangeRef.current) {
-            console.log("Map viewport changed:", center.lat(), center.lng());
             onViewportChangeRef.current(center.lat(), center.lng());
           }
         }
