@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { Loader2, Map, AlertCircle, Compass, Volume2, ChevronDown } from "lucide-react";
+import { Loader2, Map, AlertCircle, Compass, Volume2, ChevronDown, Radio } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { MapView } from "@/components/MapView";
 import { MonumentList } from "@/components/MonumentList";
 import { LanguageSelector } from "@/components/LanguageSelector";
@@ -33,6 +34,7 @@ export default function Home() {
   const {
     audioState,
     isSupported: isAudioSupported,
+    isLoading: isAudioLoading,
     togglePlayPause,
     stop: stopAudio,
   } = useSpeechSynthesis();
@@ -242,6 +244,97 @@ export default function Home() {
           isLoading={loading}
           isTracking={isTracking}
         />
+
+        {/* Audio Loading Animation Overlay */}
+        <AnimatePresence>
+          {isAudioLoading && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3 }}
+              className="absolute inset-0 z-[500] pointer-events-none flex items-center justify-center"
+            >
+              {/* Dark overlay */}
+              <motion.div 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 bg-background/40 backdrop-blur-sm"
+              />
+              
+              {/* Animated circles */}
+              <div className="relative">
+                {/* Outer pulsing rings */}
+                {[0, 1, 2].map((i) => (
+                  <motion.div
+                    key={i}
+                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary/30"
+                    initial={{ width: 60, height: 60, opacity: 0.8 }}
+                    animate={{
+                      width: [60, 120 + i * 40],
+                      height: [60, 120 + i * 40],
+                      opacity: [0.6, 0],
+                    }}
+                    transition={{
+                      duration: 2,
+                      repeat: Infinity,
+                      delay: i * 0.6,
+                      ease: "easeOut",
+                    }}
+                  />
+                ))}
+                
+                {/* Center icon container */}
+                <motion.div
+                  className="relative z-10 w-20 h-20 rounded-full bg-primary/20 backdrop-blur-md flex items-center justify-center border border-primary/30 shadow-lg"
+                  animate={{
+                    scale: [1, 1.05, 1],
+                  }}
+                  transition={{
+                    duration: 1.5,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                >
+                  {/* Sound wave bars */}
+                  <div className="flex items-center gap-1">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <motion.div
+                        key={i}
+                        className="w-1.5 bg-primary rounded-full"
+                        animate={{
+                          height: [8, 24, 8],
+                        }}
+                        transition={{
+                          duration: 0.8,
+                          repeat: Infinity,
+                          delay: i * 0.1,
+                          ease: "easeInOut",
+                        }}
+                      />
+                    ))}
+                  </div>
+                </motion.div>
+              </div>
+              
+              {/* Loading text */}
+              <motion.div
+                className="absolute bottom-1/3 left-1/2 -translate-x-1/2"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 }}
+              >
+                <div className="bg-background/90 backdrop-blur-md px-6 py-3 rounded-full shadow-lg border">
+                  <div className="flex items-center gap-3">
+                    <Radio className="w-4 h-4 text-primary animate-pulse" />
+                    <span className="text-sm font-medium">Preparing audio guide...</span>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {isLoadingPlaces && (
           <div className="absolute top-4 right-4 z-[1000] bg-background/95 backdrop-blur-sm px-4 py-2 rounded-full shadow-lg flex items-center gap-2">
