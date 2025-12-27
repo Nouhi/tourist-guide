@@ -100,9 +100,18 @@ const TOURIST_KEYWORDS = [
 const EXCLUDE_KEYWORDS = [
   "university", "school", "college", "station", "airport", "hospital",
   "company", "corporation", "bank", "hotel", "restaurant", "cafe",
-  "street", "avenue", "road", "highway", "railway",
-  "district", "province", "region", "prefecture", "municipality",
-  "football", "soccer", "stadium", "sports",
+  "street", "avenue", "road", "highway", "railway", "metro",
+  "district", "province", "region", "prefecture", "municipality", "commune",
+  "football", "soccer", "stadium", "sports", "club", "team",
+  "beach", "plage", "surf", "shopping", "mall", "center", "centre",
+  "residence", "apartment", "villa", "housing", "neighborhood", "quartier",
+  "market", "supermarket", "store", "shop", "boutique",
+  "cinema", "movie", "nightclub", "bar", "pub", "disco",
+  "gym", "fitness", "pool", "swimming", "golf", "tennis",
+  "parking", "garage", "port", "marina", "terminal",
+  "office", "building", "tower", "business", "commercial",
+  "clinic", "pharmacy", "dentist", "doctor",
+  "embassy", "consulate", "police", "fire",
 ];
 
 function isTouristPlace(title: string): boolean {
@@ -168,15 +177,10 @@ export async function fetchNearbyPlaces(
   const data = await response.json();
   const places = data.query?.geosearch || [];
 
-  // Filter for tourist/historical places
+  // Filter for historical/tourist places only
   const filteredPlaces = places.filter((place: any) => isTouristPlace(place.title));
-  
-  // If no tourist places found, return top places anyway (sorted by distance)
-  const resultsToUse = filteredPlaces.length > 0 ? filteredPlaces : places.slice(0, 20);
 
-  console.log(`Found ${places.length} places, ${filteredPlaces.length} are tourist attractions`);
-
-  const results = resultsToUse.slice(0, 50).map((place: any) => 
+  const results = filteredPlaces.slice(0, 50).map((place: any) => 
     monumentSchema.parse({
       pageid: place.pageid,
       title: place.title,
