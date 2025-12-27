@@ -1,4 +1,4 @@
-import type { Monument, MonumentDetail, LanguageCode } from "@shared/schema";
+import type { Monument, MonumentDetail, LanguageCode, CityInfo } from "@shared/schema";
 
 const SEARCH_RADIUS = 5000;
 const MAX_RESULTS = 50;
@@ -166,4 +166,102 @@ export function getVoiceForLanguage(lang: LanguageCode): string {
     es: "es-ES",
   };
   return voiceMap[lang];
+}
+
+const cityCache = new Map<string, { data: CityInfo | null; timestamp: number }>();
+
+export async function fetchCityInfo(
+  lat: number,
+  lon: number,
+  lang: LanguageCode = "en"
+): Promise<CityInfo | null> {
+  const cacheKey = `city:${Math.round(lat * 10) / 10}:${Math.round(lon * 10) / 10}:${lang}`;
+  const cached = cityCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+    return cached.data;
+  }
+
+  const baseUrl = `https://${lang}.wikipedia.org/w/api.php`;
+  
+  // First, find the nearest city/settlement
+  const geoParams = new URLSearchParams({
+    action: "query",
+    list: "geosearch",
+    gscoord: `${lat}|${lon}`,
+    gsradius: "10000",
+    gslimit: "20",
+    format: "json",
+    origin: "*",
+  });
+
+  try {
+    const geoResponse = await fetch(`${baseUrl}?${geoParams.toString()}`);
+    if (!geoResponse.ok) return null;
+    
+    const geoData = await geoResponse.json();
+    const places = geoData.query?.geosearch || [];
+    
+    // Look for city/settlement articles (exclude small places, buildings)
+    const cityKeywords = ["city", "town", "municipality", "commune", "district", "medina", "ville", "ciudad"];
+    const excludeKeywords = ["mosque", "church", "palace", "museum", "monument", "station", "hotel", "street"];
+    
+    let cityArticle = places.find((p: any) => {
+      const lower = p.title.toLowerCase();
+      const isCity = cityKeywords.some(k => lower.includes(k)) || 
+                     !excludeKeywords.some(k => lower.includes(k));
+      return isCity && p.dist < 5000;
+    });
+    
+    // If no city found, use the first result that's not a building
+    if (!cityArticle) {
+      cityArticle = places.find((p: any) => 
+        !excludeKeywords.some(k => p.title.toLowerCase().includes(k))
+      );
+    }
+    
+    if (!cityArticle) {
+      cityCache.set(cacheKey, { data: null, timestamp: Date.now() });
+      return null;
+    }
+
+    // Now fetch the city details
+    const detailParams = new URLSearchParams({
+      action: "query",
+      pageids: cityArticle.pageid.toString(),
+      prop: "extracts|pageimages",
+      exintro: "true",
+      explaintext: "true",
+      exsentences: "4",
+      piprop: "thumbnail",
+      pithumbsize: "400",
+      format: "json",
+      origin: "*",
+    });
+
+    const detailResponse = await fetch(`${baseUrl}?${detailParams.toString()}`);
+    if (!detailResponse.ok) return null;
+    
+    const detailData = await detailResponse.json();
+    const page = detailData.query?.pages?.[cityArticle.pageid];
+    
+    if (!page || !page.extract) {
+      cityCache.set(cacheKey, { data: null, timestamp: Date.now() });
+      return null;
+    }
+
+    const result: CityInfo = {
+      name: page.title,
+      description: page.extract,
+      thumbnail: page.thumbnail ? {
+        source: page.thumbnail.source,
+        width: page.thumbnail.width,
+        height: page.thumbnail.height,
+      } : undefined,
+    };
+
+    cityCache.set(cacheKey, { data: result, timestamp: Date.now() });
+    return result;
+  } catch {
+    return null;
+  }
 }

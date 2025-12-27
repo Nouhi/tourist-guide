@@ -27,6 +27,19 @@ export const monumentDetailSchema = z.object({
 export type Monument = z.infer<typeof monumentSchema>;
 export type MonumentDetail = z.infer<typeof monumentDetailSchema>;
 
+// City information
+export const cityInfoSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  thumbnail: z.object({
+    source: z.string(),
+    width: z.number(),
+    height: z.number(),
+  }).optional(),
+});
+
+export type CityInfo = z.infer<typeof cityInfoSchema>;
+
 // Supported languages
 export const supportedLanguages = [
   { code: "en", name: "English", flag: "🇬🇧" },

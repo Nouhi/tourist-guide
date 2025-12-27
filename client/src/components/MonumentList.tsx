@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
-import { Play, Pause, Landmark, Loader2, MapPin, Navigation } from "lucide-react";
+import { Play, Pause, Landmark, MapPin, Navigation, MapPinned } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { fetchPlaceDetails } from "@/lib/wikipediaService";
-import type { Monument, MonumentDetail, LanguageCode, AudioState } from "@shared/schema";
+import type { Monument, MonumentDetail, LanguageCode, AudioState, CityInfo } from "@shared/schema";
 
 interface MonumentListItemProps {
   monument: Monument;
@@ -130,6 +130,8 @@ interface MonumentListProps {
   currentPlayingId: number | null;
   isAudioSupported: boolean;
   isLoading: boolean;
+  cityInfo: CityInfo | null;
+  isCityLoading: boolean;
   onTogglePlayPause: (text: string, lang: LanguageCode, monumentId: number, title?: string) => void;
   onMonumentClick: (monument: Monument) => void;
 }
@@ -141,6 +143,8 @@ export function MonumentList({
   currentPlayingId,
   isAudioSupported,
   isLoading,
+  cityInfo,
+  isCityLoading,
   onTogglePlayPause,
   onMonumentClick,
 }: MonumentListProps) {
@@ -148,19 +152,43 @@ export function MonumentList({
 
   return (
     <div className="h-full flex flex-col bg-background">
-      <div className="flex items-center justify-between gap-2 px-4 py-2 bg-muted/50">
-        <div className="flex items-center gap-2">
-          <Landmark className="w-4 h-4 text-primary" />
-          <h3 className="font-semibold text-sm" data-testid="text-nearby-title">
-            Nearby Places
-          </h3>
-        </div>
-        <Badge variant="secondary" className="text-xs">
-          {isLoading ? "..." : top10.length}
-        </Badge>
-      </div>
-
       <ScrollArea className="flex-1">
+        {/* City Description Section */}
+        {isCityLoading ? (
+          <div className="px-4 py-3 border-b">
+            <div className="flex items-center gap-2 mb-2">
+              <Skeleton className="w-4 h-4 rounded" />
+              <Skeleton className="h-4 w-32" />
+            </div>
+            <Skeleton className="h-3 w-full mb-1" />
+            <Skeleton className="h-3 w-3/4" />
+          </div>
+        ) : cityInfo ? (
+          <div className="px-4 py-3 border-b bg-muted/30">
+            <div className="flex items-center gap-2 mb-2">
+              <MapPinned className="w-4 h-4 text-primary" />
+              <h3 className="font-semibold text-sm" data-testid="text-city-name">
+                {cityInfo.name}
+              </h3>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed line-clamp-3" data-testid="text-city-description">
+              {cityInfo.description}
+            </p>
+          </div>
+        ) : null}
+
+        {/* Monuments Header */}
+        <div className="flex items-center justify-between gap-2 px-4 py-2 bg-muted/50 sticky top-0 z-10">
+          <div className="flex items-center gap-2">
+            <Landmark className="w-4 h-4 text-primary" />
+            <h3 className="font-semibold text-sm" data-testid="text-nearby-title">
+              Historical Sites
+            </h3>
+          </div>
+          <Badge variant="secondary" className="text-xs">
+            {isLoading ? "..." : top10.length}
+          </Badge>
+        </div>
         {isLoading ? (
           <div className="p-4 space-y-3">
             {[1, 2, 3].map((i) => (

@@ -11,10 +11,10 @@ import { VoiceSelectorDialog, type Voice } from "@/components/VoiceSelectorDialo
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useGeolocation } from "@/hooks/useGeolocation";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
-import { fetchNearbyPlaces } from "@/lib/wikipediaService";
+import { fetchNearbyPlaces, fetchCityInfo } from "@/lib/wikipediaService";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import type { Monument, LanguageCode } from "@shared/schema";
+import type { Monument, LanguageCode, CityInfo } from "@shared/schema";
 
 export default function Home() {
   const [language, setLanguage] = useState<LanguageCode>("en");
@@ -28,6 +28,8 @@ export default function Home() {
   const [showVoiceSelector, setShowVoiceSelector] = useState(false);
   const [selectedVoice, setSelectedVoice] = useState<Voice | null>(null);
   const [pendingPlayText, setPendingPlayText] = useState<{ text: string; lang: LanguageCode; monumentId?: number } | null>(null);
+  const [cityInfo, setCityInfo] = useState<CityInfo | null>(null);
+  const [isCityLoading, setIsCityLoading] = useState(false);
   
   const { latitude, longitude, error, loading, recenter, isTracking } = useGeolocation();
   const { toast } = useToast();
@@ -42,7 +44,15 @@ export default function Home() {
   useEffect(() => {
     if (latitude && longitude) {
       setIsLoadingPlaces(true);
+      setIsCityLoading(true);
       setApiError(null);
+      
+      // Fetch city info in parallel with monuments
+      fetchCityInfo(latitude, longitude, language)
+        .then((info) => setCityInfo(info))
+        .catch(() => setCityInfo(null))
+        .finally(() => setIsCityLoading(false));
+      
       fetchNearbyPlaces(latitude, longitude, language)
         .then((places) => {
           setMonuments(places);
@@ -69,7 +79,15 @@ export default function Home() {
     
     if (latitude && longitude) {
       setIsLoadingPlaces(true);
+      setIsCityLoading(true);
       setApiError(null);
+      
+      // Fetch city info in new language
+      fetchCityInfo(latitude, longitude, newLang)
+        .then((info) => setCityInfo(info))
+        .catch(() => setCityInfo(null))
+        .finally(() => setIsCityLoading(false));
+      
       fetchNearbyPlaces(latitude, longitude, newLang)
         .then((places) => {
           setMonuments(places);
@@ -159,7 +177,15 @@ export default function Home() {
 
   const handleViewportChange = useCallback((lat: number, lon: number) => {
     setIsLoadingPlaces(true);
+    setIsCityLoading(true);
     setApiError(null);
+    
+    // Fetch city info for new viewport
+    fetchCityInfo(lat, lon, language)
+      .then((info) => setCityInfo(info))
+      .catch(() => setCityInfo(null))
+      .finally(() => setIsCityLoading(false));
+    
     fetchNearbyPlaces(lat, lon, language)
       .then((places) => {
         setMonuments(places);
@@ -372,6 +398,8 @@ export default function Home() {
           currentPlayingId={currentPlayingId}
           isAudioSupported={isAudioSupported}
           isLoading={isLoadingPlaces}
+          cityInfo={cityInfo}
+          isCityLoading={isCityLoading}
           onTogglePlayPause={handleListPlayPause}
           onMonumentClick={handleListMonumentClick}
         />
