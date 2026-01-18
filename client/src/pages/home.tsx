@@ -7,7 +7,7 @@ import { LanguageSelector } from "@/components/LanguageSelector";
 import { LocationButton } from "@/components/LocationButton";
 import { MonumentBottomSheet } from "@/components/MonumentBottomSheet";
 import { PermissionError } from "@/components/PermissionError";
-import { VoiceSelectorDialog, type Voice } from "@/components/VoiceSelectorDialog";
+import { VoiceSelectorDialog, type Voice, type VoiceProvider } from "@/components/VoiceSelectorDialog";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useGeolocation } from "@/hooks/useGeolocation";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
@@ -37,6 +37,9 @@ export default function Home() {
     audioState,
     isSupported: isAudioSupported,
     isLoading: isAudioLoading,
+    providers,
+    selectedProvider,
+    setSelectedProvider,
     togglePlayPause,
     stop: stopAudio,
   } = useSpeechSynthesis();
@@ -424,6 +427,9 @@ export default function Home() {
         }}
         onSelectVoice={handleVoiceSelect}
         selectedVoiceId={selectedVoice?.voice_id}
+        selectedProvider={selectedProvider}
+        onSelectProvider={setSelectedProvider}
+        providers={providers}
       />
     </div>
   );

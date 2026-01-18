@@ -11,6 +11,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Volume2, Check, Mic } from "lucide-react";
 
+export type VoiceProvider = "elevenlabs" | "chatterbox";
+
 export interface Voice {
   voice_id: string;
   name: string;
@@ -19,11 +21,19 @@ export interface Voice {
   preview_url?: string;
 }
 
+export interface ProvidersStatus {
+  elevenlabs: boolean;
+  chatterbox: boolean;
+}
+
 interface VoiceSelectorDialogProps {
   open: boolean;
   onClose: () => void;
   onSelectVoice: (voice: Voice) => void;
   selectedVoiceId?: string;
+  selectedProvider: VoiceProvider;
+  onSelectProvider: (provider: VoiceProvider) => void;
+  providers: ProvidersStatus;
 }
 
 export function VoiceSelectorDialog({
@@ -31,6 +41,9 @@ export function VoiceSelectorDialog({
   onClose,
   onSelectVoice,
   selectedVoiceId,
+  selectedProvider,
+  onSelectProvider,
+  providers,
 }: VoiceSelectorDialogProps) {
   const [voices, setVoices] = useState<Voice[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,7 +51,7 @@ export function VoiceSelectorDialog({
   const [previewingId, setPreviewingId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (open) {
+    if (open && selectedProvider === "elevenlabs") {
       setLoading(true);
       setError(null);
       fetch("/api/speech/voices")
@@ -55,8 +68,11 @@ export function VoiceSelectorDialog({
         .finally(() => {
           setLoading(false);
         });
+    } else if (open && selectedProvider === "chatterbox") {
+      setLoading(false);
+      setVoices([]);
     }
-  }, [open]);
+  }, [open, selectedProvider]);
 
   const handlePreview = (voice: Voice) => {
     if (voice.preview_url) {
@@ -77,13 +93,46 @@ export function VoiceSelectorDialog({
               <Mic className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <DialogTitle className="text-lg">Choose a Narrator</DialogTitle>
+              <DialogTitle className="text-lg">Voice Settings</DialogTitle>
               <DialogDescription className="text-sm">
-                Select a voice for your audio guide
+                Choose your voice provider and narrator
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
+
+        {/* Provider Selection */}
+        <div className="mb-4">
+          <p className="text-sm font-medium mb-2">Voice Provider</p>
+          <div className="flex gap-2">
+            <Button
+              variant={selectedProvider === "elevenlabs" ? "default" : "outline"}
+              size="sm"
+              onClick={() => onSelectProvider("elevenlabs")}
+              disabled={!providers.elevenlabs}
+              className="flex-1"
+              data-testid="button-provider-elevenlabs"
+            >
+              ElevenLabs
+              {!providers.elevenlabs && (
+                <Badge variant="secondary" className="ml-2 text-xs">Not configured</Badge>
+              )}
+            </Button>
+            <Button
+              variant={selectedProvider === "chatterbox" ? "default" : "outline"}
+              size="sm"
+              onClick={() => onSelectProvider("chatterbox")}
+              disabled={!providers.chatterbox}
+              className="flex-1"
+              data-testid="button-provider-chatterbox"
+            >
+              Chatterbox
+              {!providers.chatterbox && (
+                <Badge variant="secondary" className="ml-2 text-xs">Not configured</Badge>
+              )}
+            </Button>
+          </div>
+        </div>
 
         {loading && (
           <div className="flex flex-col items-center justify-center py-12 gap-3">
@@ -104,8 +153,8 @@ export function VoiceSelectorDialog({
           </div>
         )}
 
-        {!loading && !error && (
-          <ScrollArea className="h-[350px] -mx-2 px-2">
+        {!loading && !error && selectedProvider === "elevenlabs" && (
+          <ScrollArea className="h-[300px] -mx-2 px-2">
             <div className="space-y-2 py-1">
               {voices.map((voice) => {
                 const isSelected = selectedVoiceId === voice.voice_id;
@@ -165,6 +214,31 @@ export function VoiceSelectorDialog({
               })}
             </div>
           </ScrollArea>
+        )}
+
+        {!loading && !error && selectedProvider === "chatterbox" && (
+          <div className="py-8 text-center">
+            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
+              <Volume2 className="w-8 h-8 text-primary" />
+            </div>
+            <p className="font-medium mb-2">Chatterbox TTS</p>
+            <p className="text-sm text-muted-foreground">
+              Natural voice synthesis with emotional expression.
+              <br />
+              No voice selection needed - uses the default narrator.
+            </p>
+            <Button 
+              className="mt-4" 
+              onClick={() => {
+                // Clear voice selection when using Chatterbox
+                onSelectVoice({ voice_id: "", name: "Chatterbox", category: "chatterbox" });
+                onClose();
+              }} 
+              data-testid="button-confirm-chatterbox"
+            >
+              Use Chatterbox
+            </Button>
+          </div>
         )}
       </DialogContent>
     </Dialog>

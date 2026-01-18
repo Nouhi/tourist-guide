@@ -5,6 +5,7 @@ import { z } from "zod";
 import { storage } from "./storage";
 import { validateNearbyParams, validateDetailParams } from "./wikipediaService";
 import { generateSpeech, isElevenLabsConfigured, getVoices } from "./elevenlabsService";
+import { generateChatterboxSpeech, isChatterboxConfigured } from "./chatterboxService";
 import { generateTourGuideSummary, isAIConfigured } from "./aiService";
 
 export async function registerRoutes(
@@ -67,9 +68,15 @@ export async function registerRoutes(
     }
   });
 
-  // Check if ElevenLabs is available
+  // Check speech providers availability
   app.get("/api/speech/status", (_req, res) => {
-    res.json({ available: isElevenLabsConfigured() });
+    res.json({ 
+      available: isElevenLabsConfigured() || isChatterboxConfigured(),
+      providers: {
+        elevenlabs: isElevenLabsConfigured(),
+        chatterbox: isChatterboxConfigured(),
+      }
+    });
   });
 
   // Get available voices
@@ -115,28 +122,43 @@ export async function registerRoutes(
     }
   });
 
-  // Generate speech using ElevenLabs
+  // Generate speech using selected provider
   app.post("/api/speech/generate", async (req, res) => {
     try {
       const schema = z.object({
         text: z.string().min(1).max(5000),
         language: z.enum(["en", "fr", "es"]).default("en"),
         voiceId: z.string().optional(),
+        provider: z.enum(["elevenlabs", "chatterbox"]).default("elevenlabs"),
       });
 
-      const { text, language, voiceId } = schema.parse(req.body);
+      const { text, language, voiceId, provider } = schema.parse(req.body);
 
-      if (!isElevenLabsConfigured()) {
-        return res.status(503).json({ 
-          error: "ElevenLabs is not configured",
-          fallback: true 
-        });
+      let audioBuffer: Buffer;
+      let contentType = "audio/mpeg";
+
+      if (provider === "chatterbox") {
+        if (!isChatterboxConfigured()) {
+          return res.status(503).json({ 
+            error: "Chatterbox is not configured",
+            fallback: true 
+          });
+        }
+        const result = await generateChatterboxSpeech(text, language);
+        audioBuffer = result.buffer;
+        contentType = result.contentType;
+      } else {
+        if (!isElevenLabsConfigured()) {
+          return res.status(503).json({ 
+            error: "ElevenLabs is not configured",
+            fallback: true 
+          });
+        }
+        audioBuffer = await generateSpeech(text, language, voiceId);
       }
-
-      const audioBuffer = await generateSpeech(text, language, voiceId);
       
       res.set({
-        "Content-Type": "audio/mpeg",
+        "Content-Type": contentType,
         "Content-Length": audioBuffer.length,
       });
       res.send(audioBuffer);
