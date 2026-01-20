@@ -303,8 +303,8 @@ export default function Home() {
         <div className="absolute bottom-4 right-4 z-[999] flex flex-col gap-2">
           <Button
             size="default"
-            variant={showItinerary ? "default" : "outline"}
-            className="gap-2 shadow-lg"
+            variant="default"
+            className="gap-2 shadow-lg bg-blue-600 hover:bg-blue-700 text-white"
             onClick={() => setShowItinerary(!showItinerary)}
             disabled={!itinerary || monuments.length === 0}
             data-testid="button-toggle-itinerary"
