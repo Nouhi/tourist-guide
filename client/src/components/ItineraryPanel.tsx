@@ -13,7 +13,7 @@ interface ItineraryPanelProps {
 
 export function ItineraryPanel({ itinerary, onClose, onStopClick }: ItineraryPanelProps) {
   return (
-    <div className="absolute top-4 left-4 z-[1000] w-80 max-h-[calc(100%-2rem)] bg-background/95 backdrop-blur-sm rounded-2xl shadow-lg border flex flex-col overflow-hidden" data-testid="panel-itinerary">
+    <div className="absolute bottom-4 right-4 z-[1000] w-80 max-h-[calc(100%-2rem)] bg-background/95 backdrop-blur-sm rounded-2xl shadow-lg border flex flex-col overflow-hidden" data-testid="panel-itinerary">
       <div className="flex items-center justify-between px-4 py-3 border-b bg-primary/5">
         <div className="flex items-center gap-2">
           <Route className="w-5 h-5 text-primary" />
