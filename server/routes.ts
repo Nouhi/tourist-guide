@@ -12,14 +12,6 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // Serve Google Maps API key to frontend
-  app.get("/api/config/maps", (_req, res) => {
-    const apiKey = process.env.GOOGLE_API_KEY;
-    if (!apiKey) {
-      return res.status(503).json({ error: "Google Maps API key not configured" });
-    }
-    res.json({ apiKey });
-  });
   app.get("/api/places/nearby", async (req, res) => {
     try {
       const params = validateNearbyParams({
