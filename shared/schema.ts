@@ -60,3 +60,19 @@ export interface GeolocationState {
 // Audio player state
 export type AudioState = "idle" | "playing" | "paused";
 
+// Itinerary types
+export interface ItineraryStop {
+  monument: Monument;
+  order: number;
+  estimatedWalkTimeMinutes: number;
+  distanceFromPrevious: number;
+  reason: string;
+}
+
+export interface Itinerary {
+  stops: ItineraryStop[];
+  totalDistanceMeters: number;
+  totalWalkTimeMinutes: number;
+  theme: string;
+}
+

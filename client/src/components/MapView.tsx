@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { GoogleMap, Marker, InfoWindow } from "@react-google-maps/api";
+import { GoogleMap, Marker, InfoWindow, Polyline } from "@react-google-maps/api";
 import { Play, Pause, Square, Landmark, Loader2, MapPin, Navigation } from "lucide-react";
+import type { Itinerary } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { fetchPlaceDetails } from "@/lib/wikipediaService";
 import { useTheme } from "@/components/ThemeProvider";
@@ -180,6 +181,8 @@ interface MapViewProps {
   onTogglePlayPause: (text: string, lang: LanguageCode) => void;
   onStopAudio: () => void;
   onViewportChange?: (lat: number, lon: number) => void;
+  itinerary?: Itinerary | null;
+  showItinerary?: boolean;
 }
 
 export function MapView({
@@ -193,6 +196,8 @@ export function MapView({
   onTogglePlayPause,
   onStopAudio,
   onViewportChange,
+  itinerary,
+  showItinerary,
 }: MapViewProps) {
   const { isLoaded } = useGoogleMaps();
   const [selectedMonument, setSelectedMonument] = useState<Monument | null>(null);
@@ -319,7 +324,7 @@ export function MapView({
           />
         )}
 
-        {monuments.map((monument) => (
+        {(!showItinerary || !itinerary) && monuments.map((monument) => (
           <Marker
             key={monument.pageid}
             position={{ lat: monument.lat, lng: monument.lon }}
@@ -342,6 +347,42 @@ export function MapView({
             }}
           />
         ))}
+
+        {showItinerary && itinerary && (
+          <>
+            <Polyline
+              path={itinerary.stops.map((stop) => ({
+                lat: stop.monument.lat,
+                lng: stop.monument.lon,
+              }))}
+              options={{
+                strokeColor: "#2563eb",
+                strokeOpacity: 0.9,
+                strokeWeight: 4,
+                geodesic: true,
+              }}
+            />
+            {itinerary.stops.map((stop) => (
+              <Marker
+                key={`itinerary-${stop.monument.pageid}`}
+                position={{ lat: stop.monument.lat, lng: stop.monument.lon }}
+                onClick={() => handleMarkerClick(stop.monument)}
+                icon={{
+                  url: "data:image/svg+xml," + encodeURIComponent(`
+                    <svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 36 44">
+                      <path d="M18 0 C28 0 36 8 36 18 C36 28 25 36 18 44 C11 36 0 28 0 18 C0 8 8 0 18 0" fill="#2563eb" stroke="white" stroke-width="2"/>
+                      <circle cx="18" cy="16" r="12" fill="white"/>
+                      <text x="18" y="21" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#2563eb" text-anchor="middle">${stop.order}</text>
+                    </svg>
+                  `),
+                  scaledSize: new google.maps.Size(36, 44),
+                  anchor: new google.maps.Point(18, 44),
+                }}
+                zIndex={1000 + stop.order}
+              />
+            ))}
+          </>
+        )}
 
         {selectedMonument && (
           <InfoWindow

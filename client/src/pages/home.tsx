@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
-import { Loader2, Map, AlertCircle, Compass, Volume2, ChevronDown } from "lucide-react";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { Loader2, Map, AlertCircle, Compass, Volume2, ChevronDown, Route } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MapView } from "@/components/MapView";
 import { MonumentList } from "@/components/MonumentList";
@@ -9,12 +9,14 @@ import { MonumentBottomSheet } from "@/components/MonumentBottomSheet";
 import { PermissionError } from "@/components/PermissionError";
 import { VoiceSelectorDialog, type Voice, type VoiceProvider } from "@/components/VoiceSelectorDialog";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { ItineraryPanel } from "@/components/ItineraryPanel";
 import { useGeolocation } from "@/hooks/useGeolocation";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 import { fetchNearbyPlaces, fetchCityInfo } from "@/lib/wikipediaService";
+import { generateItinerary } from "@/lib/itineraryGenerator";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import type { Monument, LanguageCode, CityInfo } from "@shared/schema";
+import type { Monument, LanguageCode, CityInfo, Itinerary } from "@shared/schema";
 
 export default function Home() {
   const [language, setLanguage] = useState<LanguageCode>("en");
@@ -30,8 +32,21 @@ export default function Home() {
   const [pendingPlayText, setPendingPlayText] = useState<{ text: string; lang: LanguageCode; monumentId?: number } | null>(null);
   const [cityInfo, setCityInfo] = useState<CityInfo | null>(null);
   const [isCityLoading, setIsCityLoading] = useState(false);
+  const [showItinerary, setShowItinerary] = useState(false);
   
   const { latitude, longitude, error, loading, recenter, isTracking } = useGeolocation();
+
+  const itinerary = useMemo(() => {
+    if (monuments.length === 0) return null;
+    const startLocation = latitude && longitude ? { lat: latitude, lon: longitude } : null;
+    return generateItinerary(monuments, startLocation, 8);
+  }, [monuments, latitude, longitude]);
+
+  useEffect(() => {
+    if (!itinerary && showItinerary) {
+      setShowItinerary(false);
+    }
+  }, [itinerary, showItinerary]);
   const { toast } = useToast();
   const {
     audioState,
@@ -270,7 +285,34 @@ export default function Home() {
           onTogglePlayPause={handleMapPlayPause}
           onStopAudio={handleStopAudio}
           onViewportChange={handleViewportChange}
+          itinerary={itinerary}
+          showItinerary={showItinerary}
         />
+
+        {showItinerary && itinerary && (
+          <ItineraryPanel
+            itinerary={itinerary}
+            onClose={() => setShowItinerary(false)}
+            onStopClick={(monument) => {
+              setSelectedMonument(monument);
+              setIsSheetOpen(true);
+            }}
+          />
+        )}
+
+        <div className="absolute bottom-4 left-4 z-[999] flex flex-col gap-2">
+          <Button
+            size="default"
+            variant={showItinerary ? "default" : "outline"}
+            className="gap-2 shadow-lg"
+            onClick={() => setShowItinerary(!showItinerary)}
+            disabled={!itinerary || monuments.length === 0}
+            data-testid="button-toggle-itinerary"
+          >
+            <Route className="w-4 h-4" />
+            {showItinerary ? "Hide Route" : "Plan Route"}
+          </Button>
+        </div>
 
         <LocationButton
           onClick={handleRecenter}
