@@ -36,6 +36,7 @@ client/
 │   ├── components/
 │   │   ├── ui/           # shadcn components
 │   │   ├── AudioPlayer.tsx
+│   │   ├── ItineraryPanel.tsx
 │   │   ├── LanguageSelector.tsx
 │   │   ├── LocationButton.tsx
 │   │   ├── MapView.tsx
@@ -45,6 +46,7 @@ client/
 │   │   ├── useGeolocation.ts
 │   │   └── useSpeechSynthesis.ts
 │   ├── lib/
+│   │   ├── itineraryGenerator.ts
 │   │   └── wikipediaService.ts
 │   ├── pages/
 │   │   └── home.tsx
@@ -65,6 +67,7 @@ server/
 5. **Audio Guide** - Text-to-speech with play/pause/stop controls
 6. **Multi-language** - Switch between EN/FR/ES for content and speech
 7. **Permission Handling** - Graceful error states for GPS issues
+8. **Smart Itineraries** - Generates efficient walking routes through nearby monuments using nearest-neighbor algorithm with cohesive connections between stops
 
 ## User Preferences
 
@@ -74,6 +77,14 @@ server/
 - Floating UI controls
 
 ## Recent Changes
+
+- 2026-01-20: Added Smart Itinerary Feature
+  - Created itineraryGenerator.ts with nearest-neighbor routing algorithm
+  - Added Itinerary and ItineraryStop types to schema
+  - Updated MapView with Polyline route display and numbered markers
+  - Built ItineraryPanel component for viewing route details
+  - Added "Plan Route" toggle button on map
+  - Includes walk time estimates, distances, and "Open in Google Maps" integration
 
 - 2024-12-09: Initial implementation of Tourist Guide PWA
   - Created geolocation hooks with debouncing
