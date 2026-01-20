@@ -300,7 +300,7 @@ export default function Home() {
           />
         )}
 
-        <div className="absolute bottom-4 left-4 z-[999] flex flex-col gap-2">
+        <div className="absolute bottom-4 right-4 z-[999] flex flex-col gap-2">
           <Button
             size="default"
             variant={showItinerary ? "default" : "outline"}
