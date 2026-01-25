@@ -79,30 +79,9 @@ export function ItineraryPanel({ itinerary, onClose, onStopClick }: ItineraryPan
       </ScrollArea>
 
       <div className="px-4 py-3 border-t bg-muted/30">
-        <Button
-          className="w-full gap-2"
-          onClick={() => {
-            if (itinerary.stops.length > 0) {
-              const waypoints = itinerary.stops.slice(1, -1).map(stop => 
-                `${stop.monument.lat},${stop.monument.lon}`
-              ).join('|');
-              const origin = `${itinerary.stops[0].monument.lat},${itinerary.stops[0].monument.lon}`;
-              const destination = itinerary.stops.length > 1 
-                ? `${itinerary.stops[itinerary.stops.length - 1].monument.lat},${itinerary.stops[itinerary.stops.length - 1].monument.lon}`
-                : origin;
-              
-              let url = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=walking`;
-              if (waypoints) {
-                url += `&waypoints=${waypoints}`;
-              }
-              window.open(url, '_blank');
-            }
-          }}
-          data-testid="button-open-google-maps"
-        >
-          <Route className="w-4 h-4" />
-          Open in Google Maps
-        </Button>
+        <p className="text-xs text-center text-muted-foreground" data-testid="text-route-info">
+          Walking route displayed on map
+        </p>
       </div>
     </div>
   );

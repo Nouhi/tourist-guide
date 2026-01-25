@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { GoogleMap, useJsApiLoader, Marker, InfoWindow, Polyline } from "@react-google-maps/api";
+import { GoogleMap, useJsApiLoader, Marker, InfoWindow, Polyline, DirectionsRenderer } from "@react-google-maps/api";
 import { Play, Pause, Square, Landmark, Loader2, Navigation } from "lucide-react";
 import type { Itinerary } from "@shared/schema";
 import { Button } from "@/components/ui/button";
@@ -207,6 +207,8 @@ export function MapView({
   const hasInitialized = useRef(false);
   const moveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [selectedMonument, setSelectedMonument] = useState<Monument | null>(null);
+  const [directionsResult, setDirectionsResult] = useState<google.maps.DirectionsResult | null>(null);
+  const [directionsError, setDirectionsError] = useState<string | null>(null);
   const { theme } = useTheme();
   
   const defaultCenter = userLocation 
@@ -258,6 +260,45 @@ export function MapView({
       }
     };
   }, []);
+
+  // Calculate walking directions when itinerary changes
+  useEffect(() => {
+    if (!isLoaded || !showItinerary || !itinerary || itinerary.stops.length < 2) {
+      setDirectionsResult(null);
+      setDirectionsError(null);
+      return;
+    }
+
+    const directionsService = new google.maps.DirectionsService();
+    const stops = itinerary.stops;
+    
+    const origin = { lat: stops[0].monument.lat, lng: stops[0].monument.lon };
+    const destination = { lat: stops[stops.length - 1].monument.lat, lng: stops[stops.length - 1].monument.lon };
+    
+    const waypoints = stops.slice(1, -1).map((stop) => ({
+      location: { lat: stop.monument.lat, lng: stop.monument.lon },
+      stopover: true,
+    }));
+
+    directionsService.route(
+      {
+        origin,
+        destination,
+        waypoints,
+        travelMode: google.maps.TravelMode.WALKING,
+        optimizeWaypoints: false,
+      },
+      (result, status) => {
+        if (status === google.maps.DirectionsStatus.OK && result) {
+          setDirectionsResult(result);
+          setDirectionsError(null);
+        } else {
+          setDirectionsResult(null);
+          setDirectionsError(`Could not calculate route: ${status}`);
+        }
+      }
+    );
+  }, [isLoaded, showItinerary, itinerary]);
 
   if (!GOOGLE_MAPS_API_KEY) {
     return (
@@ -361,14 +402,32 @@ export function MapView({
 
         {showItinerary && itinerary && (
           <>
-            <Polyline
-              path={itinerary.stops.map((stop) => ({ lat: stop.monument.lat, lng: stop.monument.lon }))}
-              options={{
-                strokeColor: "#2563eb",
-                strokeWeight: 4,
-                strokeOpacity: 0.9,
-              }}
-            />
+            {directionsResult ? (
+              <DirectionsRenderer
+                directions={directionsResult}
+                options={{
+                  suppressMarkers: true,
+                  polylineOptions: {
+                    strokeColor: "#2563eb",
+                    strokeWeight: 5,
+                    strokeOpacity: 0.85,
+                  },
+                }}
+              />
+            ) : (
+              <Polyline
+                path={itinerary.stops.map((stop) => ({ lat: stop.monument.lat, lng: stop.monument.lon }))}
+                options={{
+                  strokeColor: "#2563eb",
+                  strokeWeight: 4,
+                  strokeOpacity: 0.9,
+                  icons: [{
+                    icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 2 },
+                    offset: "50%",
+                  }],
+                }}
+              />
+            )}
             {itinerary.stops.map((stop) => (
               <Marker
                 key={`itinerary-${stop.monument.pageid}`}
