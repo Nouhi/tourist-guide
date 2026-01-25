@@ -39,18 +39,46 @@
 
 .gm-style .gm-style-iw-d {
   overflow: auto !important;
+  background: hsl(var(--background)) !important;
+}
+
+.gm-style .gm-style-iw-t::after {
+  background: linear-gradient(45deg, hsl(var(--background)) 50%, transparent 51%, transparent 100%) !important;
 }
 
 .gm-style .gm-style-iw-tc::after {
   background: hsl(var(--background)) !important;
 }
 
+/* InfoWindow close button */
 .gm-style .gm-ui-hover-effect {
   opacity: 0.7;
+  top: 4px !important;
+  right: 4px !important;
 }
 
 .gm-style .gm-ui-hover-effect > span {
   background-color: hsl(var(--foreground)) !important;
+}
+
+/* InfoWindow scrollbar styling */
+.gm-style .gm-style-iw-d::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.gm-style .gm-style-iw-d::-webkit-scrollbar-track {
+  background: hsl(var(--muted));
+  border-radius: 3px;
+}
+
+.gm-style .gm-style-iw-d::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.3);
+  border-radius: 3px;
+}
+
+.gm-style .gm-style-iw-d::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
 }
 
 /* LIGHT MODE */
