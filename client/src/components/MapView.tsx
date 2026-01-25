@@ -367,19 +367,38 @@ export function MapView({
     styles: getMapStyles(),
   };
 
-  const monumentMarkerSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 40 48">
-    <path d="M20 0 C31 0 40 9 40 20 C40 31 28 40 20 48 C12 40 0 31 0 20 C0 9 9 0 20 0" fill="#b45309" stroke="white" stroke-width="2"/>
-    <rect x="12" y="10" width="16" height="3" rx="1" fill="white"/>
-    <rect x="14" y="13" width="3" height="14" fill="white"/>
-    <rect x="18.5" y="13" width="3" height="14" fill="white"/>
-    <rect x="23" y="13" width="3" height="14" fill="white"/>
-    <rect x="12" y="27" width="16" height="3" rx="1" fill="white"/>
+  const monumentMarkerSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="52" viewBox="0 0 40 52">
+    <defs>
+      <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.3"/>
+      </filter>
+      <linearGradient id="markerGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" style="stop-color:#f59e0b"/>
+        <stop offset="100%" style="stop-color:#d97706"/>
+      </linearGradient>
+    </defs>
+    <path d="M20 2 C30 2 38 10 38 20 C38 32 24 42 20 50 C16 42 2 32 2 20 C2 10 10 2 20 2" fill="url(#markerGrad)" stroke="white" stroke-width="2.5" filter="url(#shadow)"/>
+    <circle cx="20" cy="18" r="11" fill="white" opacity="0.95"/>
+    <path d="M14 22 L14 14 L16 12 L20 10 L24 12 L26 14 L26 22 L14 22 Z" fill="#d97706" opacity="0.9"/>
+    <rect x="16" y="14" width="2.5" height="6" rx="0.5" fill="white"/>
+    <rect x="19" y="14" width="2.5" height="6" rx="0.5" fill="white"/>
+    <rect x="22" y="14" width="2.5" height="6" rx="0.5" fill="white"/>
+    <path d="M13 22 L20 10 L27 22" fill="none" stroke="#d97706" stroke-width="1.5" stroke-linecap="round"/>
   </svg>`;
 
-  const createNumberedMarkerSvg = (order: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 36 44">
-    <path d="M18 0 C28 0 36 8 36 18 C36 28 25 36 18 44 C11 36 0 28 0 18 C0 8 8 0 18 0" fill="#2563eb" stroke="white" stroke-width="2"/>
-    <circle cx="18" cy="16" r="12" fill="white"/>
-    <text x="18" y="21" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#2563eb" text-anchor="middle">${order}</text>
+  const createNumberedMarkerSvg = (order: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="52" viewBox="0 0 40 52">
+    <defs>
+      <filter id="shadowNum" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.3"/>
+      </filter>
+      <linearGradient id="numGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" style="stop-color:#3b82f6"/>
+        <stop offset="100%" style="stop-color:#1d4ed8"/>
+      </linearGradient>
+    </defs>
+    <path d="M20 2 C30 2 38 10 38 20 C38 32 24 42 20 50 C16 42 2 32 2 20 C2 10 10 2 20 2" fill="url(#numGrad)" stroke="white" stroke-width="2.5" filter="url(#shadowNum)"/>
+    <circle cx="20" cy="18" r="12" fill="white"/>
+    <text x="20" y="23" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#1d4ed8" text-anchor="middle">${order}</text>
   </svg>`;
 
   return (
@@ -418,8 +437,8 @@ export function MapView({
             }}
             icon={{
               url: `data:image/svg+xml,${encodeURIComponent(monumentMarkerSvg)}`,
-              scaledSize: new google.maps.Size(36, 44),
-              anchor: new google.maps.Point(18, 44),
+              scaledSize: new google.maps.Size(40, 52),
+              anchor: new google.maps.Point(20, 52),
             }}
           />
         ))}
