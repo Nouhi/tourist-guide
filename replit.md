@@ -5,13 +5,16 @@ A mobile-first Progressive Web App that tracks the user's location, identifies n
 ## Overview
 
 Tourist Guide is a location-based PWA that helps users discover nearby points of interest. It uses:
-- **OpenStreetMap** via react-leaflet for mapping (no API key required)
+- **Google Maps** via @react-google-maps/api for mapping
 - **Wikipedia Geosearch API** to find nearby places within 500m radius
 - **Web Speech API** for text-to-speech audio guides (browser native)
 - **Multi-language support** (English, French, Spanish)
 
-## API Keys (Optional)
-The app works without any API keys. Optional enhancements:
+## API Keys
+Required:
+- **VITE_GOOGLE_MAPS_API_KEY** - Google Maps API key for map display
+
+Optional enhancements:
 - **ELEVENLABS_API_KEY** - For premium text-to-speech voices
 - **AI_INTEGRATIONS_OPENAI_API_KEY** - For AI-generated tour guide summaries
 
@@ -21,7 +24,7 @@ The app works without any API keys. Optional enhancements:
 - React 18 with TypeScript
 - Vite for bundling
 - Tailwind CSS for styling
-- react-leaflet 4.2.1 for maps
+- @react-google-maps/api for maps
 - Lucide React for icons
 - shadcn/ui components
 
@@ -29,8 +32,8 @@ The app works without any API keys. Optional enhancements:
 - Express.js (minimal - most logic is client-side)
 
 ### External APIs
+- Google Maps JavaScript API
 - Wikipedia REST API (geosearch endpoint)
-- OpenStreetMap tiles
 - Web Speech API (browser native)
 
 ## Project Structure

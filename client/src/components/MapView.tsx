@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { GoogleMap, LoadScript, Marker, InfoWindow, Polyline } from "@react-google-maps/api";
+import { GoogleMap, useJsApiLoader, Marker, InfoWindow, Polyline } from "@react-google-maps/api";
 import { Play, Pause, Square, Landmark, Loader2, Navigation } from "lucide-react";
 import type { Itinerary } from "@shared/schema";
 import { Button } from "@/components/ui/button";
@@ -199,6 +199,10 @@ export function MapView({
   itinerary,
   showItinerary,
 }: MapViewProps) {
+  const { isLoaded, loadError } = useJsApiLoader({
+    googleMapsApiKey: GOOGLE_MAPS_API_KEY,
+  });
+
   const mapRef = useRef<google.maps.Map | null>(null);
   const hasInitialized = useRef(false);
   const moveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -255,18 +259,6 @@ export function MapView({
     };
   }, []);
 
-  const mapOptions: google.maps.MapOptions = {
-    zoomControl: true,
-    streetViewControl: false,
-    mapTypeControl: false,
-    fullscreenControl: false,
-    styles: theme === "dark" ? darkMapStyles : undefined,
-  };
-
-  const monumentsToShow = showItinerary && itinerary 
-    ? itinerary.stops.map(stop => stop.monument)
-    : monuments;
-
   if (!GOOGLE_MAPS_API_KEY) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-muted">
@@ -279,105 +271,138 @@ export function MapView({
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-muted">
+        <div className="text-center p-4">
+          <Landmark className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
+          <p className="text-muted-foreground">Error loading Google Maps</p>
+          <p className="text-xs text-muted-foreground mt-2">{loadError.message}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isLoaded) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-muted">
+        <div className="text-center p-4">
+          <Loader2 className="w-12 h-12 mx-auto mb-4 text-muted-foreground animate-spin" />
+          <p className="text-muted-foreground">Loading map...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const mapOptions: google.maps.MapOptions = {
+    zoomControl: true,
+    streetViewControl: false,
+    mapTypeControl: false,
+    fullscreenControl: false,
+    styles: theme === "dark" ? darkMapStyles : undefined,
+  };
+
+  const monumentMarkerSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 40 48">
+    <path d="M20 0 C31 0 40 9 40 20 C40 31 28 40 20 48 C12 40 0 31 0 20 C0 9 9 0 20 0" fill="#b45309" stroke="white" stroke-width="2"/>
+    <rect x="12" y="10" width="16" height="3" rx="1" fill="white"/>
+    <rect x="14" y="13" width="3" height="14" fill="white"/>
+    <rect x="18.5" y="13" width="3" height="14" fill="white"/>
+    <rect x="23" y="13" width="3" height="14" fill="white"/>
+    <rect x="12" y="27" width="16" height="3" rx="1" fill="white"/>
+  </svg>`;
+
+  const createNumberedMarkerSvg = (order: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 36 44">
+    <path d="M18 0 C28 0 36 8 36 18 C36 28 25 36 18 44 C11 36 0 28 0 18 C0 8 8 0 18 0" fill="#2563eb" stroke="white" stroke-width="2"/>
+    <circle cx="18" cy="16" r="12" fill="white"/>
+    <text x="18" y="21" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#2563eb" text-anchor="middle">${order}</text>
+  </svg>`;
+
   return (
     <div className="w-full h-full relative">
-      <LoadScript googleMapsApiKey={GOOGLE_MAPS_API_KEY}>
-        <GoogleMap
-          mapContainerStyle={containerStyle}
-          center={defaultCenter}
-          zoom={14}
-          onLoad={onLoad}
-          onUnmount={onUnmount}
-          onDragEnd={handleDragEnd}
-          options={mapOptions}
-        >
-          {userLocation && (
-            <Marker
-              position={{ lat: userLocation[0], lng: userLocation[1] }}
-              icon={{
-                path: google.maps.SymbolPath.CIRCLE,
-                scale: 10,
-                fillColor: "#3b82f6",
-                fillOpacity: 1,
-                strokeColor: "#ffffff",
-                strokeWeight: 3,
-              }}
-              title="Your location"
-            />
-          )}
+      <GoogleMap
+        mapContainerStyle={containerStyle}
+        center={defaultCenter}
+        zoom={14}
+        onLoad={onLoad}
+        onUnmount={onUnmount}
+        onDragEnd={handleDragEnd}
+        options={mapOptions}
+      >
+        {userLocation && (
+          <Marker
+            position={{ lat: userLocation[0], lng: userLocation[1] }}
+            icon={{
+              path: google.maps.SymbolPath.CIRCLE,
+              scale: 10,
+              fillColor: "#3b82f6",
+              fillOpacity: 1,
+              strokeColor: "#ffffff",
+              strokeWeight: 3,
+            }}
+            title="Your location"
+          />
+        )}
 
-          {(!showItinerary || !itinerary) && monuments.map((monument) => (
-            <Marker
-              key={monument.pageid}
-              position={{ lat: monument.lat, lng: monument.lon }}
-              onClick={() => {
-                setSelectedMonument(monument);
-                onMonumentClick(monument);
-              }}
-              icon={{
-                url: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 40 48">
-                  <path d="M20 0 C31 0 40 9 40 20 C40 31 28 40 20 48 C12 40 0 31 0 20 C0 9 9 0 20 0" fill="#b45309" stroke="white" stroke-width="2"/>
-                  <rect x="12" y="10" width="16" height="3" rx="1" fill="white"/>
-                  <rect x="14" y="13" width="3" height="14" fill="white"/>
-                  <rect x="18.5" y="13" width="3" height="14" fill="white"/>
-                  <rect x="23" y="13" width="3" height="14" fill="white"/>
-                  <rect x="12" y="27" width="16" height="3" rx="1" fill="white"/>
-                </svg>`)}`,
-                scaledSize: new google.maps.Size(36, 44),
-                anchor: new google.maps.Point(18, 44),
+        {(!showItinerary || !itinerary) && monuments.map((monument) => (
+          <Marker
+            key={monument.pageid}
+            position={{ lat: monument.lat, lng: monument.lon }}
+            onClick={() => {
+              setSelectedMonument(monument);
+              onMonumentClick(monument);
+            }}
+            icon={{
+              url: `data:image/svg+xml,${encodeURIComponent(monumentMarkerSvg)}`,
+              scaledSize: new google.maps.Size(36, 44),
+              anchor: new google.maps.Point(18, 44),
+            }}
+          />
+        ))}
+
+        {showItinerary && itinerary && (
+          <>
+            <Polyline
+              path={itinerary.stops.map((stop) => ({ lat: stop.monument.lat, lng: stop.monument.lon }))}
+              options={{
+                strokeColor: "#2563eb",
+                strokeWeight: 4,
+                strokeOpacity: 0.9,
               }}
             />
-          ))}
-
-          {showItinerary && itinerary && (
-            <>
-              <Polyline
-                path={itinerary.stops.map((stop) => ({ lat: stop.monument.lat, lng: stop.monument.lon }))}
-                options={{
-                  strokeColor: "#2563eb",
-                  strokeWeight: 4,
-                  strokeOpacity: 0.9,
+            {itinerary.stops.map((stop) => (
+              <Marker
+                key={`itinerary-${stop.monument.pageid}`}
+                position={{ lat: stop.monument.lat, lng: stop.monument.lon }}
+                onClick={() => {
+                  setSelectedMonument(stop.monument);
+                  onMonumentClick(stop.monument);
+                }}
+                icon={{
+                  url: `data:image/svg+xml,${encodeURIComponent(createNumberedMarkerSvg(stop.order))}`,
+                  scaledSize: new google.maps.Size(36, 44),
+                  anchor: new google.maps.Point(18, 44),
                 }}
               />
-              {itinerary.stops.map((stop) => (
-                <Marker
-                  key={`itinerary-${stop.monument.pageid}`}
-                  position={{ lat: stop.monument.lat, lng: stop.monument.lon }}
-                  onClick={() => {
-                    setSelectedMonument(stop.monument);
-                    onMonumentClick(stop.monument);
-                  }}
-                  icon={{
-                    url: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 36 44">
-                      <path d="M18 0 C28 0 36 8 36 18 C36 28 25 36 18 44 C11 36 0 28 0 18 C0 8 8 0 18 0" fill="#2563eb" stroke="white" stroke-width="2"/>
-                      <circle cx="18" cy="16" r="12" fill="white"/>
-                      <text x="18" y="21" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#2563eb" text-anchor="middle">${stop.order}</text>
-                    </svg>`)}`,
-                    scaledSize: new google.maps.Size(36, 44),
-                    anchor: new google.maps.Point(18, 44),
-                  }}
-                />
-              ))}
-            </>
-          )}
+            ))}
+          </>
+        )}
 
-          {selectedMonument && (
-            <InfoWindow
-              position={{ lat: selectedMonument.lat, lng: selectedMonument.lon }}
-              onCloseClick={() => setSelectedMonument(null)}
-            >
-              <MonumentInfoContent
-                monument={selectedMonument}
-                language={language}
-                audioState={audioState}
-                isAudioSupported={isAudioSupported}
-                onTogglePlayPause={onTogglePlayPause}
-                onStopAudio={onStopAudio}
-              />
-            </InfoWindow>
-          )}
-        </GoogleMap>
-      </LoadScript>
+        {selectedMonument && (
+          <InfoWindow
+            position={{ lat: selectedMonument.lat, lng: selectedMonument.lon }}
+            onCloseClick={() => setSelectedMonument(null)}
+          >
+            <MonumentInfoContent
+              monument={selectedMonument}
+              language={language}
+              audioState={audioState}
+              isAudioSupported={isAudioSupported}
+              onTogglePlayPause={onTogglePlayPause}
+              onStopAudio={onStopAudio}
+            />
+          </InfoWindow>
+        )}
+      </GoogleMap>
     </div>
   );
 }
