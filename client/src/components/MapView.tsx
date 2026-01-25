@@ -1,51 +1,41 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, useMapEvents } from "react-leaflet";
-import L from "leaflet";
+import { GoogleMap, LoadScript, Marker, InfoWindow, Polyline } from "@react-google-maps/api";
 import { Play, Pause, Square, Landmark, Loader2, Navigation } from "lucide-react";
 import type { Itinerary } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { fetchPlaceDetails } from "@/lib/wikipediaService";
 import { useTheme } from "@/components/ThemeProvider";
 import type { Monument, MonumentDetail, LanguageCode, AudioState } from "@shared/schema";
-import "leaflet/dist/leaflet.css";
 
-const userLocationIcon = L.divIcon({
-  html: `<div style="width: 20px; height: 20px; background: #3b82f6; border: 3px solid white; border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,0.3);"></div>`,
-  iconSize: [20, 20],
-  iconAnchor: [10, 10],
-  className: "user-location-marker",
-});
+const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
 
-const monumentIcon = L.divIcon({
-  html: `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 40 48">
-    <path d="M20 0 C31 0 40 9 40 20 C40 31 28 40 20 48 C12 40 0 31 0 20 C0 9 9 0 20 0" fill="#b45309" stroke="white" stroke-width="2"/>
-    <rect x="12" y="10" width="16" height="3" rx="1" fill="white"/>
-    <rect x="14" y="13" width="3" height="14" fill="white"/>
-    <rect x="18.5" y="13" width="3" height="14" fill="white"/>
-    <rect x="23" y="13" width="3" height="14" fill="white"/>
-    <rect x="12" y="27" width="16" height="3" rx="1" fill="white"/>
-  </svg>`,
-  iconSize: [36, 44],
-  iconAnchor: [18, 44],
-  popupAnchor: [0, -44],
-  className: "monument-marker",
-});
+const containerStyle = {
+  width: "100%",
+  height: "100%",
+};
 
-function createNumberedIcon(order: number) {
-  return L.divIcon({
-    html: `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 36 44">
-      <path d="M18 0 C28 0 36 8 36 18 C36 28 25 36 18 44 C11 36 0 28 0 18 C0 8 8 0 18 0" fill="#2563eb" stroke="white" stroke-width="2"/>
-      <circle cx="18" cy="16" r="12" fill="white"/>
-      <text x="18" y="21" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#2563eb" text-anchor="middle">${order}</text>
-    </svg>`,
-    iconSize: [36, 44],
-    iconAnchor: [18, 44],
-    popupAnchor: [0, -44],
-    className: "itinerary-marker",
-  });
-}
+const darkMapStyles = [
+  { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
+  { featureType: "administrative.locality", elementType: "labels.text.fill", stylers: [{ color: "#d59563" }] },
+  { featureType: "poi", elementType: "labels.text.fill", stylers: [{ color: "#d59563" }] },
+  { featureType: "poi.park", elementType: "geometry", stylers: [{ color: "#263c3f" }] },
+  { featureType: "poi.park", elementType: "labels.text.fill", stylers: [{ color: "#6b9a76" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
+  { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#212a37" }] },
+  { featureType: "road", elementType: "labels.text.fill", stylers: [{ color: "#9ca5b3" }] },
+  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#746855" }] },
+  { featureType: "road.highway", elementType: "geometry.stroke", stylers: [{ color: "#1f2835" }] },
+  { featureType: "road.highway", elementType: "labels.text.fill", stylers: [{ color: "#f3d19c" }] },
+  { featureType: "transit", elementType: "geometry", stylers: [{ color: "#2f3948" }] },
+  { featureType: "transit.station", elementType: "labels.text.fill", stylers: [{ color: "#d59563" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#17263c" }] },
+  { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#515c6d" }] },
+  { featureType: "water", elementType: "labels.text.stroke", stylers: [{ color: "#17263c" }] },
+];
 
-interface MonumentPopupContentProps {
+interface MonumentInfoContentProps {
   monument: Monument;
   language: LanguageCode;
   audioState: AudioState;
@@ -54,14 +44,14 @@ interface MonumentPopupContentProps {
   onStopAudio: () => void;
 }
 
-function MonumentPopupContent({
+function MonumentInfoContent({
   monument,
   language,
   audioState,
   isAudioSupported,
   onTogglePlayPause,
   onStopAudio,
-}: MonumentPopupContentProps) {
+}: MonumentInfoContentProps) {
   const [detail, setDetail] = useState<MonumentDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -180,64 +170,6 @@ function MonumentPopupContent({
   );
 }
 
-interface MapEventsHandlerProps {
-  onViewportChange?: (lat: number, lon: number) => void;
-}
-
-function MapEventsHandler({ onViewportChange }: MapEventsHandlerProps) {
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  useMapEvents({
-    moveend: (e) => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-      timeoutRef.current = setTimeout(() => {
-        const center = e.target.getCenter();
-        if (onViewportChange) {
-          onViewportChange(center.lat, center.lng);
-        }
-      }, 800);
-    },
-  });
-
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-    };
-  }, []);
-
-  return null;
-}
-
-interface RecenterControlProps {
-  userLocation: [number, number] | null;
-  shouldRecenter: boolean;
-  hasInitialized: React.MutableRefObject<boolean>;
-}
-
-function RecenterControl({ userLocation, shouldRecenter, hasInitialized }: RecenterControlProps) {
-  const map = useMap();
-
-  useEffect(() => {
-    if (!userLocation) return;
-
-    if (!hasInitialized.current) {
-      map.setView([userLocation[0], userLocation[1]], 14);
-      hasInitialized.current = true;
-    }
-  }, [map, userLocation, hasInitialized]);
-
-  useEffect(() => {
-    if (!userLocation || !shouldRecenter) return;
-    map.panTo([userLocation[0], userLocation[1]]);
-  }, [map, userLocation, shouldRecenter]);
-
-  return null;
-}
-
 interface MapViewProps {
   userLocation: [number, number] | null;
   monuments: Monument[];
@@ -267,99 +199,185 @@ export function MapView({
   itinerary,
   showItinerary,
 }: MapViewProps) {
+  const mapRef = useRef<google.maps.Map | null>(null);
   const hasInitialized = useRef(false);
+  const moveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const [selectedMonument, setSelectedMonument] = useState<Monument | null>(null);
   const { theme } = useTheme();
   
-  const defaultCenter: [number, number] = userLocation || [48.8566, 2.3522];
-  
-  const tileUrl = theme === "dark"
-    ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-    : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
-  
-  const attribution = theme === "dark"
-    ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-    : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  const defaultCenter = userLocation 
+    ? { lat: userLocation[0], lng: userLocation[1] } 
+    : { lat: 48.8566, lng: 2.3522 };
+
+  const onLoad = useCallback((map: google.maps.Map) => {
+    mapRef.current = map;
+  }, []);
+
+  const onUnmount = useCallback(() => {
+    mapRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    if (!mapRef.current || !userLocation) return;
+
+    if (!hasInitialized.current) {
+      mapRef.current.setCenter({ lat: userLocation[0], lng: userLocation[1] });
+      mapRef.current.setZoom(14);
+      hasInitialized.current = true;
+    }
+  }, [userLocation]);
+
+  useEffect(() => {
+    if (!mapRef.current || !userLocation || !shouldRecenter) return;
+    mapRef.current.panTo({ lat: userLocation[0], lng: userLocation[1] });
+  }, [userLocation, shouldRecenter]);
+
+  const handleDragEnd = useCallback(() => {
+    if (!mapRef.current || !onViewportChange) return;
+    
+    if (moveTimeoutRef.current) {
+      clearTimeout(moveTimeoutRef.current);
+    }
+    
+    moveTimeoutRef.current = setTimeout(() => {
+      const center = mapRef.current?.getCenter();
+      if (center) {
+        onViewportChange(center.lat(), center.lng());
+      }
+    }, 800);
+  }, [onViewportChange]);
+
+  useEffect(() => {
+    return () => {
+      if (moveTimeoutRef.current) {
+        clearTimeout(moveTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const mapOptions: google.maps.MapOptions = {
+    zoomControl: true,
+    streetViewControl: false,
+    mapTypeControl: false,
+    fullscreenControl: false,
+    styles: theme === "dark" ? darkMapStyles : undefined,
+  };
+
+  const monumentsToShow = showItinerary && itinerary 
+    ? itinerary.stops.map(stop => stop.monument)
+    : monuments;
+
+  if (!GOOGLE_MAPS_API_KEY) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-muted">
+        <div className="text-center p-4">
+          <Landmark className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
+          <p className="text-muted-foreground">Google Maps API key is required</p>
+          <p className="text-xs text-muted-foreground mt-2">Add VITE_GOOGLE_MAPS_API_KEY to your environment</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full h-full relative">
-      <MapContainer
-        center={defaultCenter}
-        zoom={14}
-        style={{ width: "100%", height: "100%" }}
-        zoomControl={true}
-      >
-        <TileLayer url={tileUrl} attribution={attribution} />
-        
-        <RecenterControl
-          userLocation={userLocation}
-          shouldRecenter={shouldRecenter}
-          hasInitialized={hasInitialized}
-        />
-        
-        <MapEventsHandler onViewportChange={onViewportChange} />
+      <LoadScript googleMapsApiKey={GOOGLE_MAPS_API_KEY}>
+        <GoogleMap
+          mapContainerStyle={containerStyle}
+          center={defaultCenter}
+          zoom={14}
+          onLoad={onLoad}
+          onUnmount={onUnmount}
+          onDragEnd={handleDragEnd}
+          options={mapOptions}
+        >
+          {userLocation && (
+            <Marker
+              position={{ lat: userLocation[0], lng: userLocation[1] }}
+              icon={{
+                path: google.maps.SymbolPath.CIRCLE,
+                scale: 10,
+                fillColor: "#3b82f6",
+                fillOpacity: 1,
+                strokeColor: "#ffffff",
+                strokeWeight: 3,
+              }}
+              title="Your location"
+            />
+          )}
 
-        {userLocation && (
-          <Marker position={userLocation} icon={userLocationIcon}>
-            <Popup>Your location</Popup>
-          </Marker>
-        )}
+          {(!showItinerary || !itinerary) && monuments.map((monument) => (
+            <Marker
+              key={monument.pageid}
+              position={{ lat: monument.lat, lng: monument.lon }}
+              onClick={() => {
+                setSelectedMonument(monument);
+                onMonumentClick(monument);
+              }}
+              icon={{
+                url: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 40 48">
+                  <path d="M20 0 C31 0 40 9 40 20 C40 31 28 40 20 48 C12 40 0 31 0 20 C0 9 9 0 20 0" fill="#b45309" stroke="white" stroke-width="2"/>
+                  <rect x="12" y="10" width="16" height="3" rx="1" fill="white"/>
+                  <rect x="14" y="13" width="3" height="14" fill="white"/>
+                  <rect x="18.5" y="13" width="3" height="14" fill="white"/>
+                  <rect x="23" y="13" width="3" height="14" fill="white"/>
+                  <rect x="12" y="27" width="16" height="3" rx="1" fill="white"/>
+                </svg>`)}`,
+                scaledSize: new google.maps.Size(36, 44),
+                anchor: new google.maps.Point(18, 44),
+              }}
+            />
+          ))}
 
-        {(!showItinerary || !itinerary) && monuments.map((monument) => (
-          <Marker
-            key={monument.pageid}
-            position={[monument.lat, monument.lon]}
-            icon={monumentIcon}
-            eventHandlers={{
-              click: () => onMonumentClick(monument),
-            }}
-          >
-            <Popup>
-              <MonumentPopupContent
-                monument={monument}
+          {showItinerary && itinerary && (
+            <>
+              <Polyline
+                path={itinerary.stops.map((stop) => ({ lat: stop.monument.lat, lng: stop.monument.lon }))}
+                options={{
+                  strokeColor: "#2563eb",
+                  strokeWeight: 4,
+                  strokeOpacity: 0.9,
+                }}
+              />
+              {itinerary.stops.map((stop) => (
+                <Marker
+                  key={`itinerary-${stop.monument.pageid}`}
+                  position={{ lat: stop.monument.lat, lng: stop.monument.lon }}
+                  onClick={() => {
+                    setSelectedMonument(stop.monument);
+                    onMonumentClick(stop.monument);
+                  }}
+                  icon={{
+                    url: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 36 44">
+                      <path d="M18 0 C28 0 36 8 36 18 C36 28 25 36 18 44 C11 36 0 28 0 18 C0 8 8 0 18 0" fill="#2563eb" stroke="white" stroke-width="2"/>
+                      <circle cx="18" cy="16" r="12" fill="white"/>
+                      <text x="18" y="21" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#2563eb" text-anchor="middle">${stop.order}</text>
+                    </svg>`)}`,
+                    scaledSize: new google.maps.Size(36, 44),
+                    anchor: new google.maps.Point(18, 44),
+                  }}
+                />
+              ))}
+            </>
+          )}
+
+          {selectedMonument && (
+            <InfoWindow
+              position={{ lat: selectedMonument.lat, lng: selectedMonument.lon }}
+              onCloseClick={() => setSelectedMonument(null)}
+            >
+              <MonumentInfoContent
+                monument={selectedMonument}
                 language={language}
                 audioState={audioState}
                 isAudioSupported={isAudioSupported}
                 onTogglePlayPause={onTogglePlayPause}
                 onStopAudio={onStopAudio}
               />
-            </Popup>
-          </Marker>
-        ))}
-
-        {showItinerary && itinerary && (
-          <>
-            <Polyline
-              positions={itinerary.stops.map((stop) => [stop.monument.lat, stop.monument.lon] as [number, number])}
-              pathOptions={{
-                color: "#2563eb",
-                weight: 4,
-                opacity: 0.9,
-              }}
-            />
-            {itinerary.stops.map((stop) => (
-              <Marker
-                key={`itinerary-${stop.monument.pageid}`}
-                position={[stop.monument.lat, stop.monument.lon]}
-                icon={createNumberedIcon(stop.order)}
-                eventHandlers={{
-                  click: () => onMonumentClick(stop.monument),
-                }}
-              >
-                <Popup>
-                  <MonumentPopupContent
-                    monument={stop.monument}
-                    language={language}
-                    audioState={audioState}
-                    isAudioSupported={isAudioSupported}
-                    onTogglePlayPause={onTogglePlayPause}
-                    onStopAudio={onStopAudio}
-                  />
-                </Popup>
-              </Marker>
-            ))}
-          </>
-        )}
-      </MapContainer>
+            </InfoWindow>
+          )}
+        </GoogleMap>
+      </LoadScript>
     </div>
   );
 }
