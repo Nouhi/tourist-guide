@@ -74,7 +74,7 @@ function MonumentInfoContent({
   const hasText = detail?.extract && detail.extract.trim().length > 0 && detail.extract !== "No description available.";
 
   return (
-    <div className="w-64 p-1" data-testid={`popup-monument-${monument.pageid}`}>
+    <div className="w-64 p-2 bg-background text-foreground rounded-lg" data-testid={`popup-monument-${monument.pageid}`}>
       <div className="relative w-full h-32 bg-muted rounded-md overflow-hidden mb-3">
         {loading ? (
           <div className="absolute inset-0 flex items-center justify-center">
@@ -128,7 +128,7 @@ function MonumentInfoContent({
       </Button>
 
       {isAudioSupported && hasText && !loading && !error && (
-        <div className="flex items-center gap-2 pt-2 border-t">
+        <div className="flex items-center gap-2 pt-2 border-t border-border">
           <Button
             size="sm"
             variant={audioState === "playing" ? "secondary" : "default"}
