@@ -9,7 +9,6 @@ import { MonumentBottomSheet } from "@/components/MonumentBottomSheet";
 import { PermissionError } from "@/components/PermissionError";
 import { VoiceSelectorDialog, type Voice, type VoiceProvider } from "@/components/VoiceSelectorDialog";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { ItineraryPanel } from "@/components/ItineraryPanel";
 import { useGeolocation } from "@/hooks/useGeolocation";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 import { fetchNearbyPlaces, fetchCityInfo } from "@/lib/wikipediaService";
@@ -289,16 +288,6 @@ export default function Home() {
           showItinerary={showItinerary}
         />
 
-        {showItinerary && itinerary && (
-          <ItineraryPanel
-            itinerary={itinerary}
-            onClose={() => setShowItinerary(false)}
-            onStopClick={(monument) => {
-              setSelectedMonument(monument);
-              setIsSheetOpen(true);
-            }}
-          />
-        )}
 
         <div className="absolute bottom-4 right-4 z-[999] flex flex-col gap-2">
           <Button
