@@ -14,7 +14,7 @@ const containerStyle = {
   height: "100%",
 };
 
-const darkMapStyles = [
+const darkMapStyles: google.maps.MapTypeStyle[] = [
   { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
   { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
   { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
@@ -33,6 +33,23 @@ const darkMapStyles = [
   { featureType: "water", elementType: "geometry", stylers: [{ color: "#17263c" }] },
   { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#515c6d" }] },
   { featureType: "water", elementType: "labels.text.stroke", stylers: [{ color: "#17263c" }] },
+];
+
+const itineraryLightStyles: google.maps.MapTypeStyle[] = [
+  { featureType: "road", elementType: "labels", stylers: [{ visibility: "off" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#e0e0e0" }] },
+  { featureType: "poi", stylers: [{ visibility: "off" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+  { featureType: "administrative", elementType: "labels", stylers: [{ visibility: "simplified" }] },
+];
+
+const itineraryDarkStyles: google.maps.MapTypeStyle[] = [
+  ...darkMapStyles,
+  { featureType: "road", elementType: "labels", stylers: [{ visibility: "off" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#2a3441" }] },
+  { featureType: "poi", stylers: [{ visibility: "off" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+  { featureType: "administrative", elementType: "labels", stylers: [{ visibility: "simplified" }] },
 ];
 
 interface MonumentInfoContentProps {
@@ -335,12 +352,19 @@ export function MapView({
     );
   }
 
+  const getMapStyles = () => {
+    if (showItinerary && itinerary) {
+      return theme === "dark" ? itineraryDarkStyles : itineraryLightStyles;
+    }
+    return theme === "dark" ? darkMapStyles : undefined;
+  };
+
   const mapOptions: google.maps.MapOptions = {
     zoomControl: true,
     streetViewControl: false,
     mapTypeControl: false,
     fullscreenControl: false,
-    styles: theme === "dark" ? darkMapStyles : undefined,
+    styles: getMapStyles(),
   };
 
   const monumentMarkerSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 40 48">
