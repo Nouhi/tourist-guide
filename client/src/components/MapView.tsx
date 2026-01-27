@@ -393,13 +393,13 @@ export function MapView({
         <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.3"/>
       </filter>
       <linearGradient id="numGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" style="stop-color:#3b82f6"/>
-        <stop offset="100%" style="stop-color:#1d4ed8"/>
+        <stop offset="0%" style="stop-color:#f59e0b"/>
+        <stop offset="100%" style="stop-color:#b45309"/>
       </linearGradient>
     </defs>
     <path d="M20 2 C30 2 38 10 38 20 C38 32 24 42 20 50 C16 42 2 32 2 20 C2 10 10 2 20 2" fill="url(#numGrad)" stroke="white" stroke-width="2.5" filter="url(#shadowNum)"/>
     <circle cx="20" cy="18" r="12" fill="white"/>
-    <text x="20" y="23" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#1d4ed8" text-anchor="middle">${order}</text>
+    <text x="20" y="23" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#b45309" text-anchor="middle">${order}</text>
   </svg>`;
 
   return (
@@ -452,7 +452,7 @@ export function MapView({
                 options={{
                   suppressMarkers: true,
                   polylineOptions: {
-                    strokeColor: "#2563eb",
+                    strokeColor: "#d97706",
                     strokeWeight: 5,
                     strokeOpacity: 0.85,
                   },
@@ -462,11 +462,11 @@ export function MapView({
               <Polyline
                 path={itinerary.stops.map((stop) => ({ lat: stop.monument.lat, lng: stop.monument.lon }))}
                 options={{
-                  strokeColor: "#2563eb",
+                  strokeColor: "#d97706",
                   strokeWeight: 4,
                   strokeOpacity: 0.9,
                   icons: [{
-                    icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 2 },
+                    icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 2, fillColor: "#d97706", fillOpacity: 1, strokeColor: "#d97706" },
                     offset: "50%",
                   }],
                 }}
