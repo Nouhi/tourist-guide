@@ -2,6 +2,9 @@ import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { MapPin, Compass, Route, Headphones } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import watercolorMonument from "../assets/images/watercolor-monument.png";
+import watercolorCompass from "../assets/images/watercolor-compass.png";
+import watercolorLandmarks from "../assets/images/watercolor-landmarks.png";
 
 export default function Splash() {
   const [, setLocation] = useLocation();
@@ -21,47 +24,25 @@ export default function Splash() {
         backgroundImage: `url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M10 10 Q 30 5, 50 10 T 90 10' stroke='%23000' fill='none' stroke-width='0.5'/%3E%3Cpath d='M10 30 Q 40 25, 60 30 T 90 30' stroke='%23000' fill='none' stroke-width='0.5'/%3E%3Cpath d='M10 50 Q 25 45, 50 50 T 90 50' stroke='%23000' fill='none' stroke-width='0.5'/%3E%3Cpath d='M10 70 Q 35 65, 55 70 T 90 70' stroke='%23000' fill='none' stroke-width='0.5'/%3E%3Cpath d='M10 90 Q 30 85, 50 90 T 90 90' stroke='%23000' fill='none' stroke-width='0.5'/%3E%3C/svg%3E")`,
       }} />
 
+      <img 
+        src={watercolorCompass} 
+        alt="" 
+        className="absolute top-4 right-4 w-24 h-24 opacity-40 dark:opacity-30 object-contain"
+      />
+      
+      <img 
+        src={watercolorMonument} 
+        alt="" 
+        className="absolute bottom-32 left-4 w-28 h-28 opacity-35 dark:opacity-25 object-contain"
+      />
+
       <div className={`relative z-10 text-center transition-all duration-1000 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
-        <div className="relative inline-block mb-6">
-          <svg className="w-32 h-32 mx-auto" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path 
-              d="M60 15 C 75 20, 90 35, 95 55 C 100 75, 90 95, 60 105 C 30 95, 20 75, 25 55 C 30 35, 45 20, 60 15" 
-              className="stroke-primary" 
-              strokeWidth="2" 
-              fill="none"
-              strokeLinecap="round"
-              strokeDasharray="3 2"
-            />
-            <path 
-              d="M60 25 L 60 45 M 50 35 L 70 35" 
-              className="stroke-primary" 
-              strokeWidth="2.5" 
-              strokeLinecap="round"
-            />
-            <circle cx="60" cy="60" r="8" className="stroke-primary" strokeWidth="2" fill="none" />
-            <path 
-              d="M60 52 L 60 40" 
-              className="stroke-primary" 
-              strokeWidth="2" 
-              strokeLinecap="round"
-            />
-            <path 
-              d="M60 60 L 68 55" 
-              className="stroke-primary/70" 
-              strokeWidth="1.5" 
-              strokeLinecap="round"
-            />
-            <path 
-              d="M35 80 Q 45 75, 55 80 T 75 78 T 90 82" 
-              className="stroke-primary" 
-              strokeWidth="1.5" 
-              fill="none"
-              strokeLinecap="round"
-            />
-            <circle cx="42" cy="78" r="3" className="fill-primary" />
-            <circle cx="65" cy="80" r="2.5" className="fill-primary/80" />
-            <circle cx="82" cy="81" r="2" className="fill-primary/60" />
-          </svg>
+        <div className="relative inline-block mb-4">
+          <img 
+            src={watercolorLandmarks} 
+            alt="World landmarks" 
+            className="w-64 h-auto mx-auto opacity-90 dark:opacity-80"
+          />
         </div>
 
         <h1 
@@ -126,19 +107,6 @@ export default function Splash() {
           className="fill-primary"
         />
       </svg>
-
-      <div className="absolute top-8 right-8 opacity-20">
-        <svg width="60" height="60" viewBox="0 0 60 60">
-          <path d="M30 5 L32 25 L50 30 L32 35 L30 55 L28 35 L10 30 L28 25 Z" className="stroke-primary" strokeWidth="1" fill="none" />
-        </svg>
-      </div>
-      
-      <div className="absolute bottom-24 left-8 opacity-15">
-        <svg width="40" height="40" viewBox="0 0 40 40">
-          <circle cx="20" cy="20" r="15" className="stroke-primary" strokeWidth="1" fill="none" strokeDasharray="4 3" />
-          <path d="M20 8 L20 15 M20 25 L20 32 M8 20 L15 20 M25 20 L32 20" className="stroke-primary/70" strokeWidth="1" />
-        </svg>
-      </div>
     </div>
   );
 }
