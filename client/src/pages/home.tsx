@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Loader2, Map, AlertCircle, Compass, Volume2, ChevronDown, Route } from "lucide-react";
+import { Loader2, Map, AlertCircle, Compass, Volume2, Route } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MapView } from "@/components/MapView";
 import { MonumentList } from "@/components/MonumentList";
@@ -253,15 +253,25 @@ export default function Home() {
         </div>
         <div className="flex items-center gap-1">
           <Button
+            variant={showItinerary ? "default" : "outline"}
+            size="sm"
+            className="gap-1.5"
+            onClick={() => setShowItinerary(!showItinerary)}
+            disabled={!itinerary || monuments.length === 0}
+            data-testid="button-toggle-itinerary"
+          >
+            <Route className="w-4 h-4" />
+            <span className="hidden sm:inline">{showItinerary ? "Hide" : "Route"}</span>
+          </Button>
+          <Button
             variant="outline"
             size="sm"
-            className="gap-2"
+            className="gap-1.5"
             onClick={() => setShowVoiceSelector(true)}
             data-testid="button-change-voice"
           >
             <Volume2 className="w-4 h-4" />
-            <span className="max-w-[80px] truncate">{selectedVoice?.name || "Voice"}</span>
-            <ChevronDown className="w-3 h-3 opacity-50" />
+            <span className="hidden sm:inline max-w-[60px] truncate">{selectedVoice?.name || "Voice"}</span>
           </Button>
           <LanguageSelector
             currentLanguage={language}
@@ -289,19 +299,6 @@ export default function Home() {
         />
 
 
-        <div className="absolute bottom-4 right-4 z-[999] flex flex-col gap-2">
-          <Button
-            size="default"
-            variant="default"
-            className="gap-2 shadow-lg bg-blue-600 hover:bg-blue-700 text-white"
-            onClick={() => setShowItinerary(!showItinerary)}
-            disabled={!itinerary || monuments.length === 0}
-            data-testid="button-toggle-itinerary"
-          >
-            <Route className="w-4 h-4" />
-            {showItinerary ? "Hide Route" : "Plan Route"}
-          </Button>
-        </div>
 
         <LocationButton
           onClick={handleRecenter}

@@ -360,10 +360,11 @@ export function MapView({
   };
 
   const mapOptions: google.maps.MapOptions = {
-    zoomControl: true,
+    zoomControl: false,
     streetViewControl: false,
     mapTypeControl: false,
     fullscreenControl: false,
+    gestureHandling: "greedy",
     styles: getMapStyles(),
   };
 
