@@ -130,20 +130,6 @@ function MonumentInfoContent({
         </p>
       )}
 
-      <Button
-        size="sm"
-        variant="outline"
-        className="w-full gap-2 mb-2"
-        onClick={() => {
-          const url = `https://www.google.com/maps/dir/?api=1&destination=${monument.lat},${monument.lon}`;
-          window.open(url, '_blank');
-        }}
-        data-testid={`button-directions-${monument.pageid}`}
-      >
-        <Navigation className="w-4 h-4" />
-        Get Directions
-      </Button>
-
       {isAudioSupported && hasText && !loading && !error && (
         <div className="flex items-center gap-2 pt-2 border-t border-border">
           <Button
