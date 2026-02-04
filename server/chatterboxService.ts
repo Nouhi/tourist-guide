@@ -1,7 +1,4 @@
-const SEGMIND_API_URL = "https://api.segmind.com/v1/chatterbox-tts";
-
-// Default reference audio for consistent voice
-const DEFAULT_REFERENCE_AUDIO = "https://segmind-resources.s3.amazonaws.com/input/ef2a2b5c-3e3a-4051-a437-20a72bf175de-sample_audio.mp3";
+import { CHATTERBOX_CONFIG } from "@shared/config";
 
 export interface ChatterboxResult {
   buffer: Buffer;
@@ -29,7 +26,7 @@ export async function generateChatterboxSpeech(
     console.log(`Chatterbox: Requested language '${language}' - note that output quality may vary for non-English text`);
   }
 
-  const response = await fetch(SEGMIND_API_URL, {
+  const response = await fetch(CHATTERBOX_CONFIG.API_URL, {
     method: "POST",
     headers: {
       "x-api-key": apiKey,
@@ -37,14 +34,8 @@ export async function generateChatterboxSpeech(
     },
     body: JSON.stringify({
       text,
-      reference_audio: DEFAULT_REFERENCE_AUDIO,
-      exaggeration: 0.5,
-      temperature: 0.8,
-      seed: 42,
-      cfg_weight: 0.5,
-      min_p: 0.05,
-      top_p: 1,
-      repetition_penalty: 1.2,
+      reference_audio: CHATTERBOX_CONFIG.DEFAULT_REFERENCE_AUDIO,
+      ...CHATTERBOX_CONFIG.PARAMS,
     }),
   });
 

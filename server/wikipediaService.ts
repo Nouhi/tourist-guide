@@ -1,27 +1,24 @@
 import type { Monument, MonumentDetail, LanguageCode } from "@shared/schema";
 import { monumentSchema, monumentDetailSchema } from "@shared/schema";
+import { isTouristPlace } from "@shared/constants";
+import { WIKIPEDIA_CONFIG, RATE_LIMIT_CONFIG } from "@shared/config";
 import { z } from "zod";
-
-const SEARCH_RADIUS = 5000;
-const MAX_RESULTS = 100;
 
 // In-memory cache with longer TTL for rate limiting protection
 const cache = new Map<string, { data: any; timestamp: number }>();
-const CACHE_TTL = 5 * 60 * 1000; // 5 minute cache
 
 // Request queue to throttle API calls
 let lastRequestTime = 0;
-const MIN_REQUEST_INTERVAL = 500; // Minimum 500ms between requests
 
 async function throttledFetch(url: string): Promise<Response> {
   const now = Date.now();
   const timeSinceLastRequest = now - lastRequestTime;
-  
-  if (timeSinceLastRequest < MIN_REQUEST_INTERVAL) {
-    const waitTime = MIN_REQUEST_INTERVAL - timeSinceLastRequest;
+
+  if (timeSinceLastRequest < WIKIPEDIA_CONFIG.MIN_REQUEST_INTERVAL) {
+    const waitTime = WIKIPEDIA_CONFIG.MIN_REQUEST_INTERVAL - timeSinceLastRequest;
     await new Promise(resolve => setTimeout(resolve, waitTime));
   }
-  
+
   lastRequestTime = Date.now();
   
   // Wikipedia API requires a proper User-Agent header
@@ -33,15 +30,19 @@ async function throttledFetch(url: string): Promise<Response> {
   });
 }
 
-async function fetchWithRetry(url: string, retries = 4, delay = 2000): Promise<Response> {
+async function fetchWithRetry(
+  url: string,
+  retries = WIKIPEDIA_CONFIG.RETRY_ATTEMPTS,
+  delay = WIKIPEDIA_CONFIG.RETRY_DELAY
+): Promise<Response> {
   for (let i = 0; i < retries; i++) {
     try {
       const response = await throttledFetch(url);
       if (response.ok) return response;
-      if (response.status === 429) {
+      if (response.status === RATE_LIMIT_CONFIG.TOO_MANY_REQUESTS) {
         console.log(`Rate limited, waiting ${delay}ms before retry ${i + 1}/${retries}`);
         await new Promise(resolve => setTimeout(resolve, delay));
-        delay *= 2; // Exponential backoff
+        delay *= RATE_LIMIT_CONFIG.BACKOFF_MULTIPLIER;
       } else {
         throw new Error(`Wikipedia API error: ${response.status}`);
       }
@@ -49,7 +50,7 @@ async function fetchWithRetry(url: string, retries = 4, delay = 2000): Promise<R
       if (i === retries - 1) throw error;
       console.log(`Request failed, retrying in ${delay}ms: ${error.message}`);
       await new Promise(resolve => setTimeout(resolve, delay));
-      delay *= 2;
+      delay *= RATE_LIMIT_CONFIG.BACKOFF_MULTIPLIER;
     }
   }
   throw new Error("Wikipedia API rate limit exceeded after retries");
@@ -57,7 +58,7 @@ async function fetchWithRetry(url: string, retries = 4, delay = 2000): Promise<R
 
 function getCached<T>(key: string): T | null {
   const cached = cache.get(key);
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+  if (cached && Date.now() - cached.timestamp < WIKIPEDIA_CONFIG.CACHE_TTL) {
     return cached.data as T;
   }
   cache.delete(key);
@@ -68,62 +69,7 @@ function setCache(key: string, data: any): void {
   cache.set(key, { data, timestamp: Date.now() });
 }
 
-// Keywords that indicate historical/tourist interest (case insensitive)
-const TOURIST_KEYWORDS = [
-  // Buildings & Architecture
-  "mosque", "church", "cathedral", "chapel", "temple", "synagogue", "shrine",
-  "palace", "castle", "fortress", "citadel", "tower", "gate", "wall", "rampart",
-  "madrasa", "medersa", "madrassa", "zawiya", "zawiyya", "mausoleum",
-  // Monuments & Sites  
-  "monument", "memorial", "statue", "tomb", "cemetery", "necropolis",
-  "museum", "gallery", "library", "theatre", "theater", "amphitheatre",
-  // Historical Places
-  "historic", "historical", "heritage", "ancient", "medieval", "roman", "byzantine",
-  "archaeological", "ruins", "old town", "medina", "kasbah", "casbah", "mellah",
-  // Gardens & Parks
-  "garden", "park", "square", "plaza",
-  // Infrastructure
-  "bridge", "aqueduct", "fountain", "bath", "hammam",
-  // French keywords
-  "mosquée", "église", "cathédrale", "palais", "château", "forteresse",
-  "musée", "jardin", "pont", "fontaine", "porte", "muraille", "tour",
-  // Spanish keywords
-  "mezquita", "iglesia", "catedral", "palacio", "castillo", "fortaleza",
-  "museo", "jardín", "puente", "fuente", "puerta", "muralla", "torre",
-  // Arabic/Moroccan transliterations
-  "bab", "dar", "borj", "kasr", "jama", "ribat", "riad", "fondouk", "funduq",
-  // Common name patterns
-  "royal", "great", "grand", "old", "ancient",
-];
-
-// Exclude non-tourist places
-const EXCLUDE_KEYWORDS = [
-  "university", "school", "college", "station", "airport", "hospital",
-  "company", "corporation", "bank", "hotel", "restaurant", "cafe",
-  "street", "avenue", "road", "highway", "railway", "metro",
-  "district", "province", "region", "prefecture", "municipality", "commune",
-  "football", "soccer", "stadium", "sports", "club", "team",
-  "beach", "plage", "surf", "shopping", "mall", "center", "centre",
-  "residence", "apartment", "villa", "housing", "neighborhood", "quartier",
-  "market", "supermarket", "store", "shop", "boutique",
-  "cinema", "movie", "nightclub", "bar", "pub", "disco",
-  "gym", "fitness", "pool", "swimming", "golf", "tennis",
-  "parking", "garage", "port", "marina", "terminal",
-  "office", "building", "tower", "business", "commercial",
-  "clinic", "pharmacy", "dentist", "doctor",
-  "embassy", "consulate", "police", "fire",
-];
-
-function isTouristPlace(title: string): boolean {
-  const lowerTitle = title.toLowerCase();
-  
-  // Check if it matches any exclude keywords
-  const isExcluded = EXCLUDE_KEYWORDS.some(keyword => lowerTitle.includes(keyword));
-  if (isExcluded) return false;
-  
-  // Check if it matches tourist keywords
-  return TOURIST_KEYWORDS.some(keyword => lowerTitle.includes(keyword));
-}
+// Tourist place filtering is now handled by shared/constants.ts
 
 const nearbyQueryParamsSchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
@@ -167,8 +113,8 @@ export async function fetchNearbyPlaces(
     action: "query",
     list: "geosearch",
     gscoord: `${lat}|${lon}`,
-    gsradius: SEARCH_RADIUS.toString(),
-    gslimit: MAX_RESULTS.toString(),
+    gsradius: WIKIPEDIA_CONFIG.SEARCH_RADIUS.toString(),
+    gslimit: WIKIPEDIA_CONFIG.MAX_RESULTS.toString(),
     format: "json",
     origin: "*",
   });
@@ -180,7 +126,7 @@ export async function fetchNearbyPlaces(
   // Filter for historical/tourist places only
   const filteredPlaces = places.filter((place: any) => isTouristPlace(place.title));
 
-  const results = filteredPlaces.slice(0, 50).map((place: any) => 
+  const results = filteredPlaces.slice(0, WIKIPEDIA_CONFIG.MAX_CLIENT_RESULTS).map((place: any) => 
     monumentSchema.parse({
       pageid: place.pageid,
       title: place.title,

@@ -76,3 +76,15 @@ export interface Itinerary {
   theme: string;
 }
 
+// User types (for future authentication)
+export interface User {
+  id: string;
+  username: string;
+  password: string;
+}
+
+export interface InsertUser {
+  username: string;
+  password: string;
+}
+

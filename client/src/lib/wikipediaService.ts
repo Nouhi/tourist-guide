@@ -1,56 +1,18 @@
 import type { Monument, MonumentDetail, LanguageCode, CityInfo } from "@shared/schema";
+import { isTouristPlace } from "@shared/constants";
+import { WIKIPEDIA_CONFIG, LANGUAGE_CONFIG, CACHE_CONFIG } from "@shared/config";
 
-const SEARCH_RADIUS = 5000;
-const MAX_RESULTS = 50;
-
-const TOURIST_KEYWORDS = [
-  "mosque", "church", "cathedral", "chapel", "temple", "synagogue", "shrine",
-  "palace", "castle", "fortress", "citadel", "tower", "gate", "wall",
-  "madrasa", "medersa", "mausoleum", "monument", "memorial", "statue", "tomb",
-  "museum", "gallery", "library", "theatre", "theater", "amphitheatre",
-  "historic", "historical", "heritage", "ancient", "medieval", "roman", "byzantine",
-  "archaeological", "ruins", "old town", "medina", "kasbah", "garden", "park",
-  "square", "plaza", "bridge", "aqueduct", "fountain", "bath", "hammam",
-  "mosquée", "église", "cathédrale", "palais", "château", "forteresse",
-  "musée", "jardin", "pont", "fontaine", "porte", "muraille", "tour",
-  "mezquita", "iglesia", "catedral", "palacio", "castillo", "fortaleza",
-  "museo", "jardín", "puente", "fuente", "puerta", "muralla", "torre",
-  "bab", "dar", "borj", "kasr", "jama", "ribat", "riad", "fondouk",
-  "royal", "great", "grand", "old", "ancient",
-];
-
-const EXCLUDE_KEYWORDS = [
-  "university", "school", "college", "station", "airport", "hospital",
-  "company", "corporation", "bank", "hotel", "restaurant", "cafe",
-  "street", "avenue", "road", "highway", "railway", "metro",
-  "district", "province", "region", "prefecture", "municipality", "commune",
-  "football", "soccer", "stadium", "sports", "club", "team",
-  "beach", "plage", "surf", "shopping", "mall", "center", "centre",
-  "residence", "apartment", "villa", "housing", "neighborhood", "quartier",
-  "market", "supermarket", "store", "shop", "boutique",
-  "cinema", "movie", "nightclub", "bar", "pub", "disco",
-  "gym", "fitness", "pool", "swimming", "golf", "tennis",
-  "parking", "garage", "port", "marina", "terminal",
-  "office", "building", "tower", "business", "commercial",
-  "clinic", "pharmacy", "dentist", "doctor",
-  "embassy", "consulate", "police", "fire",
-];
-
-function isTouristPlace(title: string): boolean {
-  const lowerTitle = title.toLowerCase();
-  const isExcluded = EXCLUDE_KEYWORDS.some(keyword => lowerTitle.includes(keyword));
-  if (isExcluded) return false;
-  return TOURIST_KEYWORDS.some(keyword => lowerTitle.includes(keyword));
-}
+// Tourist place filtering is now handled by shared/constants.ts
 
 const nearbyCache = new Map<string, { data: Monument[]; timestamp: number }>();
 const detailCache = new Map<string, { data: MonumentDetail; timestamp: number }>();
-const CACHE_TTL = 5 * 60 * 1000;
+const cityCache = new Map<string, { data: CityInfo | null; timestamp: number }>();
 
 function getCacheKey(lat: number, lon: number, lang: string): string {
-  // Round to 3 decimal places (~100m precision) for better cache granularity
-  const roundedLat = Math.round(lat * 1000) / 1000;
-  const roundedLon = Math.round(lon * 1000) / 1000;
+  const precision = CACHE_CONFIG.COORDINATE_PRECISION.DETAILED;
+  const factor = Math.pow(10, precision);
+  const roundedLat = Math.round(lat * factor) / factor;
+  const roundedLon = Math.round(lon * factor) / factor;
   return `${roundedLat}:${roundedLon}:${lang}`;
 }
 
@@ -61,7 +23,7 @@ export async function fetchNearbyPlaces(
 ): Promise<Monument[]> {
   const cacheKey = getCacheKey(lat, lon, lang);
   const cached = nearbyCache.get(cacheKey);
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+  if (cached && Date.now() - cached.timestamp < WIKIPEDIA_CONFIG.CACHE_TTL) {
     return cached.data;
   }
 
@@ -70,24 +32,24 @@ export async function fetchNearbyPlaces(
     action: "query",
     list: "geosearch",
     gscoord: `${lat}|${lon}`,
-    gsradius: SEARCH_RADIUS.toString(),
-    gslimit: MAX_RESULTS.toString(),
+    gsradius: WIKIPEDIA_CONFIG.SEARCH_RADIUS.toString(),
+    gslimit: WIKIPEDIA_CONFIG.MAX_RESULTS.toString(),
     format: "json",
     origin: "*",
   });
 
   const response = await fetch(`${baseUrl}?${params.toString()}`);
-  
+
   if (!response.ok) {
     throw new Error("Failed to fetch nearby places");
   }
-  
+
   const data = await response.json();
   const places = data.query?.geosearch || [];
 
   const filteredPlaces = places.filter((place: any) => isTouristPlace(place.title));
 
-  const results: Monument[] = filteredPlaces.slice(0, 30).map((place: any) => ({
+  const results: Monument[] = filteredPlaces.slice(0, WIKIPEDIA_CONFIG.MAX_CLIENT_RESULTS).map((place: any) => ({
     pageid: place.pageid,
     title: place.title,
     lat: place.lat,
@@ -105,7 +67,7 @@ export async function fetchPlaceDetails(
 ): Promise<MonumentDetail | null> {
   const cacheKey = `${pageId}:${lang}`;
   const cached = detailCache.get(cacheKey);
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+  if (cached && Date.now() - cached.timestamp < WIKIPEDIA_CONFIG.CACHE_TTL) {
     return cached.data;
   }
 
@@ -160,36 +122,33 @@ export async function fetchPlaceDetails(
 }
 
 export function getVoiceForLanguage(lang: LanguageCode): string {
-  const voiceMap: Record<LanguageCode, string> = {
-    en: "en-US",
-    fr: "fr-FR",
-    es: "es-ES",
-  };
-  return voiceMap[lang];
+  return LANGUAGE_CONFIG.VOICE_MAP[lang];
 }
-
-const cityCache = new Map<string, { data: CityInfo | null; timestamp: number }>();
 
 export async function fetchCityInfo(
   lat: number,
   lon: number,
   lang: LanguageCode = "en"
 ): Promise<CityInfo | null> {
-  const cacheKey = `city:${Math.round(lat * 10) / 10}:${Math.round(lon * 10) / 10}:${lang}`;
+  const precision = CACHE_CONFIG.COORDINATE_PRECISION.CITY;
+  const factor = Math.pow(10, precision);
+  const roundedLat = Math.round(lat * factor) / factor;
+  const roundedLon = Math.round(lon * factor) / factor;
+  const cacheKey = `city:${roundedLat}:${roundedLon}:${lang}`;
   const cached = cityCache.get(cacheKey);
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+  if (cached && Date.now() - cached.timestamp < WIKIPEDIA_CONFIG.CACHE_TTL) {
     return cached.data;
   }
 
   const baseUrl = `https://${lang}.wikipedia.org/w/api.php`;
-  
+
   // First, find the nearest city/settlement
   const geoParams = new URLSearchParams({
     action: "query",
     list: "geosearch",
     gscoord: `${lat}|${lon}`,
-    gsradius: "10000",
-    gslimit: "20",
+    gsradius: WIKIPEDIA_CONFIG.CITY_SEARCH_RADIUS.toString(),
+    gslimit: WIKIPEDIA_CONFIG.CITY_SEARCH_LIMIT.toString(),
     format: "json",
     origin: "*",
   });
