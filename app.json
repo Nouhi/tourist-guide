@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "Tourist Guide",
+    "slug": "tourist-guide",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "touristguide",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.touristguide.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Tourist Guide needs your location to discover nearby historical monuments and create walking tours."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#faf6f1",
+        "foregroundImage": "./assets/images/icon.png"
+      },
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false,
+      "package": "com.touristguide.app",
+      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"]
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/icon.png"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#faf6f1",
+          "dark": {
+            "backgroundColor": "#1c1917"
+          }
+        }
+      ],
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Tourist Guide needs your location to discover nearby monuments."
+        }
+      ]
+    ],
+    "experiments": {
+      "reactCompiler": true
+    }
+  }
+}
